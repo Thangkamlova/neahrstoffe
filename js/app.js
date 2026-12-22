@@ -261,10 +261,11 @@ function zeigeMehr() {
 
 <h2>Meine Ziele</h2>
 <label>Alter<select id="alter">${Object.entries(ALTERSGRUPPEN).map(([k, a]) => `<option value="${k}" ${k === p.alter ? 'selected' : ''}>${a.name}</option>`).join('')}</select></label>
+<label>Geschlecht<select id="geschlecht">${geschlechtWahl(p.geschlecht)}</select></label>
 <label>Gewicht in kg <span class="leise">freiwillig, nur für das Proteinziel</span><input id="gewicht" inputmode="decimal" value="${p.gewicht ? zahl(p.gewicht) : ''}"></label>
 <label>Vorschläge<select id="art">${[['v', 'nur pflanzlich'], ['e', 'auch Milch und Eier'], ['a', 'auch Fisch und Fleisch']].map(([k, n]) => `<option value="${k}" ${k === p.art ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
 <details class="mehr" id="zielwerte" ${offen.has('zielwerte') ? 'open' : ''}><summary>Zielwerte ansehen oder ändern</summary>
-<p class="leise">Referenzwerte der Deutschen Gesellschaft für Ernährung für Mädchen und Frauen. Hat euch eine Ärztin oder ein Arzt andere Werte genannt, tragt sie hier ein.</p>
+<p class="leise">Referenzwerte der Deutschen Gesellschaft für Ernährung für ${p.geschlecht === 'm' ? 'Jungen und Männer' : 'Mädchen und Frauen'}. Hat euch eine Ärztin oder ein Arzt andere Werte genannt, tragt sie hier ein.</p>
 <div class="zwei">${NAEHRSTOFFE.map((n, i) => `<label>${n.name} <span class="leise">${n.einheit}</span><input id="ziel-${n.id}" data-ziel="${n.id}" inputmode="decimal" value="${zahl(z[i], 2).replace(/\./g, '')}"></label>`).join('')}</div>
 <div class="reihe"><button class="knopf" data-tat="ziele-zurueck">Zurück zu den DGE-Werten</button></div></details>
 
@@ -287,7 +288,7 @@ ${eigene.length ? `<ul class="liste">${eigene.map(([id, l]) => `<li><button data
 
 $('inhalt').addEventListener('change', async (ev) => {
   const f = ev.target;
-  if (f.id === 'alter' || f.id === 'art') { daten.profil[f.id] = f.value; speichere(); zeige(); }
+  if (f.id === 'alter' || f.id === 'art' || (f.id === 'geschlecht' && f.value)) { daten.profil[f.id] = f.value; speichere(); zeige(); }
   if (f.id === 'gewicht') {
     const kg = Number(f.value.replace(',', '.'));
     daten.profil.gewicht = kg >= 20 && kg <= 250 ? kg : 0;
@@ -302,6 +303,7 @@ $('inhalt').addEventListener('change', async (ev) => {
     try {
       const neu = pruefe(JSON.parse(await f.files[0].text()));
       const vorher = daten;
+      neu.profil.geschlecht ||= daten.profil.geschlecht; // ältere Sicherungen kennen die Angabe nicht
       daten = neu; speichere(); zeige();
       melde(`Sicherung mit ${Object.keys(neu.tage).length} Tagen geladen`, () => { daten = vorher; speichere(); zeige(); });
     } catch { melde('Diese Datei ist keine Sicherung dieser App.'); }
@@ -355,6 +357,25 @@ function eintragBlatt(i) {
     aendere(tag, liste, `${l.name} geändert`);
   };
   $('weg').onclick = () => { blatt.close(); aendere(tag, daten.tage[tag].filter((_, k) => k !== i), `${l.name} gelöscht`); };
+}
+
+const bitteWaehlen = (gewaehlt) => (gewaehlt ? '' : '<option value="" selected disabled>Bitte wählen</option>');
+const geschlechtWahl = (g) => bitteWaehlen(g) + [['w', 'weiblich'], ['m', 'männlich']].map(([k, n]) => `<option value="${k}" ${k === g ? 'selected' : ''}>${n}</option>`).join('');
+
+/** Beim ersten Start, und einmal bei allen, die die App schon ohne diese Frage benutzt haben. */
+function startBlatt() {
+  const p = daten.profil;
+  const neu = p.alter === '19' && !daten.vorlage && !Object.keys(daten.tage).length;
+  oeffne(`<form><h2>Kurz zu dir</h2><p class="leise">Danach richten sich deine Ziele. Beides bleibt auf diesem Gerät und lässt sich unter Einstellungen ändern.</p>
+<label>Alter<select id="s-alter" required>${bitteWaehlen(!neu)}${Object.entries(ALTERSGRUPPEN).map(([k, a]) => `<option value="${k}" ${!neu && k === p.alter ? 'selected' : ''}>${a.name}</option>`).join('')}</select></label>
+<label>Geschlecht<select id="s-geschlecht" required>${geschlechtWahl('')}</select></label>
+<div class="reihe"><button class="knopf haupt">Fertig</button></div></form>`);
+  blatt.querySelector('form').onsubmit = (ev) => {
+    ev.preventDefault();
+    p.alter = $('s-alter').value;
+    p.geschlecht = $('s-geschlecht').value;
+    speichere(); blatt.close(); zeige();
+  };
 }
 
 function vorlageBlatt() {
@@ -465,5 +486,6 @@ document.addEventListener('visibilitychange', () => {
 });
 
 zeige();
+if (!daten.profil.geschlecht && !globalThis.BEISPIELDATEN) startBlatt();
 navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator && !globalThis.BEISPIELDATEN) navigator.serviceWorker.register('sw.js').catch(() => {});

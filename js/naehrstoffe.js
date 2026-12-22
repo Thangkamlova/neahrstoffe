@@ -1,6 +1,6 @@
-// Zielwerte: Referenzwerte der DGE für Mädchen und Frauen, abgerufen am 22.12.2026.
+// Zielwerte: Referenzwerte der DGE für beide Geschlechter, abgerufen am 22.12.2026.
 // https://www.dge.de/wissenschaft/referenzwerte/
-// Eisen: mit Menstruation. Vitamin D: gilt, wenn die Haut keins bildet.
+// w = Mädchen und Frauen, m = Jungen und Männer. Eisen bei w: mit Menstruation. Vitamin D: gilt, wenn die Haut keins bildet.
 
 export const NAEHRSTOFFE = [
   { id: 'protein', name: 'Protein', einheit: 'g', stellen: 0 },
@@ -14,19 +14,20 @@ export const NAEHRSTOFFE = [
 ];
 
 export const ALTERSGRUPPEN = {
-  10: { name: '10 bis 12 Jahre', werte: [38, 1100, 14, 8, 1.0, 120, 3.5, 20] },
-  13: { name: '13 bis 14 Jahre', werte: [49, 1200, 16, 10, 1.1, 150, 4, 20] },
-  15: { name: '15 bis 18 Jahre', werte: [48, 1200, 16, 11, 1.2, 150, 4, 20] },
-  19: { name: '19 bis 24 Jahre', werte: [48, 1000, 16, 10, 1.1, 150, 4, 20] },
-  25: { name: '25 bis 50 Jahre', werte: [48, 1000, 16, 10, 1.1, 150, 4, 20] },
+  10: { name: '10 bis 12 Jahre', w: [38, 1100, 14, 8, 1.0, 120, 3.5, 20], m: [37, 1100, 14, 9, 1.1, 120, 3.5, 20] },
+  13: { name: '13 bis 14 Jahre', w: [49, 1200, 16, 10, 1.1, 150, 4, 20], m: [50, 1200, 11, 12, 1.4, 150, 4, 20] },
+  15: { name: '15 bis 18 Jahre', w: [48, 1200, 16, 11, 1.2, 150, 4, 20], m: [62, 1200, 11, 14, 1.6, 150, 4, 20] },
+  19: { name: '19 bis 24 Jahre', w: [48, 1000, 16, 10, 1.1, 150, 4, 20], m: [57, 1000, 11, 16, 1.4, 150, 4, 20] },
+  25: { name: '25 bis 50 Jahre', w: [48, 1000, 16, 10, 1.1, 150, 4, 20], m: [57, 1000, 11, 16, 1.4, 150, 4, 20] },
 };
-// Ab 19 hängt das Zinkziel von der Phytatmenge ab (7, 8 oder 10 mg). Hier steht der Wert für
+// Ab 19 hängt das Zinkziel von der Phytatmenge ab (w: 7, 8 oder 10 mg, m: 11, 14 oder 16 mg). Hier steht der Wert für
 // viel Phytat, weil Haferflocken, Samen und Vollkorn viel davon enthalten.
 
 export function ziele(profil) {
-  const basis = (ALTERSGRUPPEN[profil.alter] || ALTERSGRUPPEN[19]).werte;
-  // Protein je kg Körpergewicht: 0,9 g bis 14 Jahre, danach 0,8 g (DGE)
-  const protein = profil.gewicht > 0 ? Math.round(profil.gewicht * (Number(profil.alter) < 15 ? 0.9 : 0.8)) : basis[0];
+  const mann = profil.geschlecht === 'm'; // ohne Angabe gelten die Werte für w
+  const basis = (ALTERSGRUPPEN[profil.alter] || ALTERSGRUPPEN[19])[mann ? 'm' : 'w'];
+  // Protein je kg Körpergewicht: 0,9 g bis 14 Jahre (m: bis 18), danach 0,8 g (DGE)
+  const protein = profil.gewicht > 0 ? Math.round(profil.gewicht * (Number(profil.alter) < (mann ? 19 : 15) ? 0.9 : 0.8)) : basis[0];
   return NAEHRSTOFFE.map((n, i) => (profil.ziele[n.id] > 0 ? profil.ziele[n.id] : i === 0 ? protein : basis[i]));
 }
 

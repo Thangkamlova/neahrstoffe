@@ -3,7 +3,7 @@
 const ORT = 'naehrstoffe-v1';
 let speicherbar = true;
 
-export const leer = () => ({ v: 1, profil: { alter: '19', gewicht: 0, art: 'v', ziele: {} }, vorlage: '', eigene: {}, tage: {}, ohne: {} });
+export const leer = () => ({ v: 1, profil: { alter: '19', geschlecht: '', gewicht: 0, art: 'v', ziele: {} }, vorlage: '', eigene: {}, tage: {}, ohne: {} });
 
 export function pruefe(daten) {
   const objekt = (x) => x && typeof x === 'object' && !Array.isArray(x);
@@ -11,6 +11,7 @@ export function pruefe(daten) {
   const neu = leer();
   if (objekt(daten.profil)) {
     neu.profil.alter = String(daten.profil.alter || '19');
+    if (['w', 'm'].includes(daten.profil.geschlecht)) neu.profil.geschlecht = daten.profil.geschlecht;
     if (Number(daten.profil.gewicht) > 0) neu.profil.gewicht = Number(daten.profil.gewicht);
     if (['v', 'e', 'a'].includes(daten.profil.art)) neu.profil.art = daten.profil.art;
     if (objekt(daten.profil.ziele)) for (const [k, x] of Object.entries(daten.profil.ziele)) if (Number(x) > 0) neu.profil.ziele[k] = Number(x);

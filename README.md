@@ -6,7 +6,7 @@ Alle Einträge und Angaben bleiben im Speicher des eigenen Geräts. Die App schi
 
 ## Quellen
 
-- **Zielwerte:** [DGE-Referenzwerte](https://www.dge.de/wissenschaft/referenzwerte/) für Mädchen und Frauen
+- **Zielwerte:** [DGE-Referenzwerte](https://www.dge.de/wissenschaft/referenzwerte/) nach Alter und Geschlecht
 - **Nährwerte:** USDA National Nutrient Database SR28 (gemeinfrei)
 - **Jod:** grobe Werte aus deutschen Übersichten
 
