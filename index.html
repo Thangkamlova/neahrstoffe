@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nährstoffe</title>
+<meta name="description" content="Essen eintragen und sehen, ob das Nährstoffziel erreicht ist.">
+<meta name="theme-color" content="#3d2f80">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nährstoffe">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header>
+  <div class="innen">
+    <div class="datum">
+      <button id="zurueck" class="rund" aria-label="Früher"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 id="titel" aria-live="polite"></h1>
+      <button id="vor" class="rund" aria-label="Später"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <label id="frage" for="text">Was hast du gegessen? <span>Morgens, mittags, abends und zwischendurch</span></label>
+    <form id="eingabe" autocomplete="off">
+      <input id="text" type="text" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="z. B. 1 TL Amaranth">
+      <button id="dazu">Eintragen</button>
+    </form>
+    <div id="vorschau" aria-live="polite"></div>
+    <div id="morgens"><button id="fruehstueck"></button><button id="fruehstueck-weg" aria-label="Frühstück entfernen">Entfernen</button></div>
+    <div id="knoepfe" role="group" aria-label="Oft gegessen"></div>
+  </div>
+</header>
+<main class="innen" id="inhalt"></main>
+<nav>
+  <button data-seite="tag"><svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h7"/></svg>Tag</button>
+  <button data-seite="woche"><svg viewBox="0 0 24 24"><path d="M5 19v-6M12 19V5M19 19v-9"/></svg>Woche</button>
+  <button data-seite="mehr"><svg viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></svg>Einstellungen</button>
+</nav>
+<div id="meldung" role="status"></div>
+<dialog id="blatt"></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
