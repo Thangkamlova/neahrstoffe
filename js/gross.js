@@ -11,7 +11,7 @@ const klassen = KLASSEN.map((text) => {
 export const GROSS = Object.fromEntries(ZEILEN.split('\n').map((zeile) => {
   const [code, name, klasse, werte] = zeile.split('|');
   return [`bls-${code}`, {
-    name, ...klassen[klasse], geschaetzt: true, roh: werte,
+    name, ...klassen[klasse], roh: werte,
     // Erst beim Gebrauch zerlegen, das spart beim Start Zeit.
     get werte() { return this.zerlegt ??= this.roh.split(',').map((x) => (x === '' ? null : Number(x))); },
   }];

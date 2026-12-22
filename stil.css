@@ -47,6 +47,7 @@ h1 small { display: block; font-size: 15px; font-weight: 500; margin-top: 3px; c
 #vorschau b { font-weight: 700; }
 .auswahl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .auswahl button, #knoepfe button { border: 0; border-radius: 22px; min-height: 44px; padding: 8px 15px; background: var(--beere-hell); color: #fff; font-size: 16px; }
+#scannen { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 12px; border: 0; border-radius: 18px; background: var(--beere-hell); color: #fff; font-weight: 700; }
 #morgens { display: flex; gap: 8px; margin-top: 12px; }
 #fruehstueck-weg { flex: none; border: 0; border-radius: 18px; padding: 0 16px; background: var(--beere-hell); color: #fff; font-weight: 700; }
 #fruehstueck { flex: 1; padding: 6px 10px; min-height: 52px; border-radius: 18px; border: 2px solid var(--kaki); background: none; color: #fff; font-weight: 700; }
@@ -80,7 +81,7 @@ h1 small { display: block; font-size: 15px; font-weight: 500; margin-top: 3px; c
 
 .liste { list-style: none; margin: 0; padding: 0; }
 .liste button { display: flex; width: 100%; justify-content: space-between; gap: 12px; align-items: center; min-height: 50px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--linie); background: none; text-align: start; }
-.liste span:last-child { color: var(--leise); white-space: nowrap; }
+.liste span:last-child { flex: none; color: var(--leise); white-space: nowrap; }
 .idee { padding: 12px 0; border-bottom: 1px solid var(--linie); }
 .idee p { color: var(--leise); }
 
@@ -113,9 +114,17 @@ label.haken > input { width: 24px; min-height: 24px; height: 24px; margin: 0; fl
 ol { padding-inline-start: 22px; margin: 8px 0; }
 
 dialog { border: 0; padding: 22px 20px calc(22px + env(safe-area-inset-bottom)); width: 100%; max-width: 640px; margin: auto auto 0; max-height: 88dvh; border-radius: 26px 26px 0 0; background: var(--grund); color: var(--text); overflow-y: auto; }
+.sucher { position: relative; margin-top: 12px; border-radius: 18px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
+.sucher video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sucher::after { content: ""; position: absolute; inset: 28% 12%; border: 3px solid var(--kaki); border-radius: 14px; }
+.datei { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0; }
+label.knopf { display: inline-grid; place-items: center; margin: 0; }
+label.knopf:focus-within { outline: 3px solid var(--kaki); outline-offset: 2px; }
+.hinweis { margin-top: 12px; }
 dialog::backdrop { background: rgb(10 5 30 / .55); }
-dialog h2 { margin-top: 0; }
+dialog h2 { margin-top: 0; outline: none; }
 .menge { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1.4fr) 52px; gap: 8px; margin: 16px 0; }
+.menge.zweier { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); }
 .menge > * { min-height: 52px; border-radius: 14px; border: 1px solid var(--linie); background: var(--flaeche); text-align: center; font-size: 18px; width: 100%; padding: 4px; }
 
 nav { position: fixed; inset: auto 0 0; display: flex; justify-content: center; background: var(--grund); border-top: 1px solid var(--linie); padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); z-index: 2; }

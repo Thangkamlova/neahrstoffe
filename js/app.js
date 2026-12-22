@@ -2,6 +2,8 @@ import { LEBENSMITTEL } from './lebensmittel.js';
 import { GROSS } from './gross.js';
 import { NAEHRSTOFFE, ALTERSGRUPPEN, IDEEN, ziele } from './naehrstoffe.js';
 import { SICHER, lies, liesListe, ergaenze, gramm, mengeText } from './eingabe.js';
+import { hole, finde, titel, aehnlich, baue, istStrichcode, nurZiffern } from './produkt.js';
+import { starte, liesFoto } from './kamera.js';
 import { lade, sichere, pruefe, istSpeicherbar } from './speicher.js';
 
 const $ = (id) => document.getElementById(id);
@@ -79,7 +81,7 @@ function zeigeKopf() {
   const wo = $('titel');
   const jetzt = heute();
   $('zurueck').hidden = $('vor').hidden = seite === 'mehr';
-  for (const id of ['frage', 'eingabe', 'vorschau', 'morgens', 'knoepfe']) $(id).hidden = seite !== 'tag';
+  for (const id of ['frage', 'eingabe', 'vorschau', 'scannen', 'morgens', 'knoepfe']) $(id).hidden = seite !== 'tag';
   if (seite === 'mehr') { wo.textContent = 'Einstellungen'; return; }
   if (seite === 'woche') {
     const mo = montag(tag);
@@ -226,7 +228,7 @@ function balken(auswahl, liste, s, z) {
 <div class="kopf"><b>${n.name}</b><span class="leise">${da && !n.ruhig ? '✓ ' : fehlt.length && !da ? 'mind. ' : ''}<strong>${da ? Math.max(p, 100) : Math.min(p, 99)} %</strong></span></div>
 <div class="bahn"><i style="width:${Math.min(p, 100)}%"></i></div></summary>
 <div class="quellen"><div><span>Bisher ${zahl(s[i], n.stellen)} ${n.einheit}</span><span>${n.ruhig ? 'Richtwert' : 'Ziel'} ${zahl(z[i], n.stellen)} ${n.einheit}</span></div>
-${woher.map((q) => `<div><span>${esc(essen(q.e.f).name)}</span><span>${zahl(q.x, n.stellen + 1)} ${n.einheit}</span></div>`).join('')}
+${woher.map((q) => `<div><span>${esc(essen(q.e.f).name)}${essen(q.e.f).geschaetzt?.includes?.(n.id) ? ' (geschätzt)' : ''}</span><span>${zahl(q.x, n.stellen + 1)} ${n.einheit}</span></div>`).join('')}
 ${fehlt.length ? `<p>Kein Wert bekannt für: ${esc(fehlt.slice(0, 4).join(', '))}${fehlt.length > 4 ? ` und ${fehlt.length - 4} weitere` : ''}. Du hast also vielleicht mehr davon gegessen.</p>` : ''}
 <p><b>Wofür?</b> ${n.wofuer}</p>${n.beachten ? `<p><b>Gut zu wissen:</b> ${n.beachten}</p>` : ''}</div></details></li>`;
   }).join('')}</ul>`;
@@ -311,8 +313,8 @@ function zeigeMehr() {
 ${felder((n, i) => `<input id="ziel-${n.id}" data-ziel="${n.id}" inputmode="decimal" value="${feldzahl(z[i], 2)}">`, 'zielwerte-weitere')}
 <div class="reihe"><button class="knopf" data-tat="ziele-zurueck">Zurück zu den DGE-Werten</button></div></details>
 
-<h2>Eigene Lebensmittel und Präparate</h2>
-<p class="leise">Trag die Werte von der Packung ein, zum Beispiel vom Pflanzendrink oder von Tabletten.</p>
+<h2>Produkte, eigene Lebensmittel und Präparate</h2>
+<p class="leise">Hier stehen gescannte Produkte und alles, was du selbst angelegt hast, zum Beispiel Tabletten.</p>
 ${eigene.length ? `<ul class="liste">${eigene.map(([id, l]) => `<li><button data-eigen="${esc(id)}"><span>${esc(l.name)}</span><span>ändern</span></button></li>`).join('')}</ul>` : ''}
 <div class="reihe"><button class="knopf haupt" data-tat="eigenes">Neu anlegen</button></div>
 
@@ -327,6 +329,7 @@ ${eigene.length ? `<ul class="liste">${eigene.map(([id, l]) => `<li><button data
 <h2>Woher die Zahlen kommen</h2>
 <p class="leise">Nährwerte: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel (BLS), Version 4.0, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://doi.org/10.25826/Data20251217-134202-0" target="_blank" rel="noopener">DOI 10.25826/Data20251217-134202-0</a>, Auswahl und gerundet.</p>
 <p class="leise">Selen steht dort nicht. Für einige Lebensmittel kommen die Werte aus Übersichten der DGE und von onmeda.de, bei den übrigen fehlen sie. Hanfsamen, Tempeh und Zimt stammen aus der US-Datenbank des USDA. Für Flohsamenschalen gibt es keine Werte. Steht vor einer Zahl „mind.“, fehlen bei einem Teil des Essens Werte.</p>
+<p class="leise">Gescannte Produkte: <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, Lizenz <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>. Freiwillige tragen die Daten dort ein, Fehler sind möglich. Beim Scannen oder Suchen geht nur der Strichcode oder der Suchtext an Open Food Facts, nichts von deinen Einträgen.</p>
 <p class="leise">Zielwerte: Deutsche Gesellschaft für Ernährung (DGE). Die Gewichte für Löffel, Stücke und Portionen sind geschätzt. Die App ersetzt keine Beratung.</p>`;
 }
 
@@ -371,8 +374,11 @@ async function sichern() {
 
 /* ---------- Blätter von unten ---------- */
 const blatt = $('blatt');
+let kameraAus = () => {};
+blatt.addEventListener('close', () => { kameraAus(); suchlauf += 1; });
+let suchlauf = 0; // eine Antwort, die nach dem Schließen kommt, soll nichts mehr öffnen
 blatt.addEventListener('click', (ev) => { if (ev.target === blatt || ev.target.closest('[data-zu]')) blatt.close(); });
-function oeffne(html) { blatt.innerHTML = html; blatt.scrollTop = 0; if (!blatt.open) blatt.showModal(); }
+function oeffne(html) { kameraAus(); blatt.innerHTML = html; blatt.scrollTop = 0; if (!blatt.open) blatt.showModal(); }
 
 function eintragBlatt(i) {
   const e = daten.tage[tag][i], l = essen(e.f);
@@ -446,7 +452,134 @@ function vorlageBlatt() {
   };
 }
 
-function eigenesBlatt(name = '', id = null) {
+/* ---------- Produkt scannen ---------- */
+const mitCode = (code) => Object.keys(daten.eigene).find((id) => daten.eigene[id].code === code);
+
+function scanBlatt(hinweis = '', mitKamera = true) {
+  oeffne(`<h2 tabindex="-1" autofocus>Produkt scannen</h2>
+<div id="s-bild"><p class="leise">Halte den Strichcode mit etwas Abstand in den Rahmen.</p><div class="sucher"><video muted playsinline></video></div></div>
+<div class="reihe" id="s-kamera" hidden><button type="button" class="knopf haupt">Nochmal scannen</button></div>
+<p id="s-stand" class="hinweis" role="status">${esc(hinweis)}</p>
+<form id="s-suche"><label>Oder Name oder Nummer eingeben<input id="s-text" enterkeyhint="search" autocorrect="off" placeholder="z. B. Alpro Sojadrink"></label>
+<div class="reihe"><button class="knopf haupt">Suchen</button><label class="knopf">Foto nehmen<input class="datei" id="s-foto" type="file" accept="image/*"></label><button type="button" class="knopf" data-zu>Abbrechen</button></div></form>
+<ul class="liste" id="s-treffer"></ul>`);
+  const stand = (text) => { if ($('s-stand')) $('s-stand').textContent = text; };
+  const kamera = () => {
+    kameraAus = starte(blatt.querySelector('video'), (code) => ladeProdukt(nurZiffern(code)), (e) => {
+      const s = $('s-bild');
+      if (s) s.hidden = true;
+      stand(e.name === 'NotAllowedError' ? 'Die Kamera ist nicht erlaubt. Mach stattdessen ein Foto vom Strichcode oder gib den Namen ein.'
+        : 'Die Kamera geht hier gerade nicht. Mach stattdessen ein Foto vom Strichcode oder gib den Namen ein.');
+    });
+  };
+  // Nach einem Fehler nicht von selbst weiterscannen, sonst fragt die App dasselbe Produkt endlos ab.
+  if (!mitKamera) {
+    $('s-bild').hidden = true;
+    $('s-kamera').hidden = false;
+    $('s-kamera').onclick = () => scanBlatt();
+  } else if (navigator.mediaDevices?.getUserMedia) kamera();
+  else { $('s-bild').hidden = true; stand('Mach ein Foto vom Strichcode oder gib den Namen ein.'); }
+
+  $('s-foto').onchange = async (ev) => {
+    const datei = ev.target.files[0];
+    if (!datei) return;
+    stand('Ich lese das Foto …');
+    const lauf = suchlauf;
+    const code = await liesFoto(datei).catch(() => null);
+    if (lauf !== suchlauf) return;
+    if (code) ladeProdukt(nurZiffern(code)); else stand('Auf dem Foto finde ich keinen Strichcode. Geh etwas näher heran und halte ihn gerade.');
+    ev.target.value = '';
+  };
+  $('s-suche').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const text = $('s-text').value.trim();
+    if (!text) { $('s-text').focus(); return; }
+    $('s-text').blur();
+    if (/^[\d\s-]{8,}$/.test(text)) {
+      if (istStrichcode(text)) ladeProdukt(nurZiffern(text)); else stand('In der Nummer steckt ein Tippfehler. Bitte vergleich sie mit der Packung.');
+      return;
+    }
+    kameraAus();
+    $('s-bild').hidden = true;
+    stand('Ich suche …');
+    const lauf = suchlauf;
+    try {
+      const treffer = await finde(text);
+      if (lauf !== suchlauf || !$('s-treffer')) return;
+      stand(treffer.length ? 'Welches ist es?' : 'Dazu finde ich nichts. Versuch es mit weniger Wörtern oder dem Strichcode.');
+      $('s-treffer').innerHTML = treffer.map((p, i) => `<li><button type="button" data-treffer="${i}"><span>${esc(titel(p))}</span><span>${esc(String(p.quantity || '').slice(0, 14))}</span></button></li>`).join('');
+      $('s-treffer').onclick = (e2) => {
+        const b = e2.target.closest('[data-treffer]');
+        if (b) ladeProdukt(nurZiffern(String(treffer[b.dataset.treffer].code)));
+      };
+    } catch { if (lauf === suchlauf) stand(ohneNetz()); }
+  };
+}
+const ohneNetz = () => (navigator.onLine === false ? 'Neue Produkte finde ich nur mit Internet. Schon gescannte gehen auch ohne.' : 'Open Food Facts antwortet gerade nicht. Versuch es gleich noch einmal.');
+
+async function ladeProdukt(code) {
+  const da = mitCode(code);
+  if (da) { mengenBlatt(daten.eigene[da], da); return; }
+  oeffne('<h2>Produkt scannen</h2><p role="status">Ich schaue nach …</p><div class="reihe"><button type="button" class="knopf" data-zu>Abbrechen</button></div>');
+  const lauf = suchlauf;
+  try {
+    const p = await hole(code);
+    if (lauf !== suchlauf) return;
+    if (p) { zeigeProdukt(p); return; }
+    oeffne(`<h2>Noch nicht bekannt</h2><p>Das Produkt mit der Nummer ${esc(code)} steht nicht bei Open Food Facts. Leg es einmal selbst an, dann erkennt die App es beim nächsten Scan.</p>
+<div class="reihe"><button type="button" class="knopf haupt" id="p-neu">Selbst anlegen</button><button type="button" class="knopf" id="p-nochmal">Anders suchen</button><button type="button" class="knopf" data-zu>Abbrechen</button></div>`);
+    $('p-neu').onclick = () => eigenesBlatt('', null, code);
+    $('p-nochmal').onclick = () => scanBlatt('', false);
+  } catch { if (lauf === suchlauf) scanBlatt(ohneNetz(), false); }
+}
+function zeigeProdukt(p) {
+  const da = mitCode(nurZiffern(String(p.code)));
+  if (da) { mengenBlatt(daten.eigene[da], da); return; }
+  const vorbild = aehnlich(p, LEBENSMITTEL);
+  mengenBlatt(baue(p, vorbild && essen(vorbild)), null, p);
+}
+
+/** Fragt nur noch die Menge. Ohne `id` ist das Produkt neu und wird beim Eintragen gemerkt. */
+function mengenBlatt(l, id, p) {
+  const namen = (ids) => ids.map((x) => NAEHRSTOFFE.find((n) => n.id === x).name).join(', ');
+  const drauf = NAEHRSTOFFE.filter((n, i) => l.werte[i] !== null && !l.geschaetzt?.includes(n.id)).map((n) => n.id);
+  const einheiten = [...Object.keys(l.gewichte), l.vorgabe[1] === 'Stk' ? 'g' : l.vorgabe[1]].filter((u, i, a) => a.indexOf(u) === i);
+  const start = l.gewichte.Portion ? [1, 'Portion'] : l.vorgabe;
+  oeffne(`<form><h2 tabindex="-1" autofocus>${esc(l.name)}</h2>
+<div class="menge zweier"><input id="menge" inputmode="decimal" aria-label="Menge" value="${feldzahl(start[0], 2)}">
+<select id="einheit" aria-label="Einheit">${einheiten.map((u) => `<option value="${esc(u)}" ${u === start[1] ? 'selected' : ''}>${u === 'Stk' ? 'Stück' : esc(u)}${['g', 'ml'].includes(u) || l.vorgabe[1] === 'Stk' ? '' : ` (${zahl(l.gewichte[u])} ${l.vorgabe[1]})`}</option>`).join('')}</select></div>
+<div class="reihe"><button class="knopf haupt">Eintragen</button><button type="button" class="knopf" data-zu>Abbrechen</button></div>
+<p class="hinweis leise"><b>Von der Packung:</b> ${esc(namen(drauf)) || 'keine Werte'}.</p>
+${p ? `<label>Den Rest schätzen wie<input id="p-wie" autocorrect="off" value="${esc(l.wie)}" placeholder="z. B. Haferdrink"></label><p id="p-wie-stand" class="hinweis leise" role="status"></p>`
+    : l.geschaetzt?.length ? `<p class="hinweis leise"><b>Geschätzt wie ${esc(l.wie)}:</b> ${esc(namen(l.geschaetzt))}.</p>` : ''}
+</form>`);
+  let fertig = l;
+  if (p) {
+    const zeigeWie = () => {
+      $('p-wie-stand').textContent = fertig.wie ? `Geschätzt wie „${fertig.wie}“: ${namen(fertig.geschaetzt)}.` : 'Ohne ein ähnliches Lebensmittel gelten die übrigen Werte als unbekannt.';
+    };
+    $('p-wie').oninput = () => {
+      const text = $('p-wie').value.trim();
+      const t = text ? lies(text, LEBENSMITTEL).treffer[0] : null;
+      fertig = baue(p, t?.punkte >= SICHER ? essen(t.id) : null);
+      zeigeWie();
+    };
+    zeigeWie();
+  }
+  blatt.querySelector('form').onsubmit = (ev) => {
+    ev.preventDefault();
+    const m = Number($('menge').value.replace(',', '.'));
+    if (!(m > 0)) { $('menge').focus(); return; }
+    const kennung = id || `eigen-${fertig.code}`;
+    const u = $('einheit').value;
+    daten.eigene[kennung] = { ...fertig, versteckt: false };
+    blatt.close();
+    trageEin([{ f: kennung, m, u }], `${fertig.name} eingetragen`);
+  };
+}
+$('scannen').addEventListener('click', () => scanBlatt());
+
+function eigenesBlatt(name = '', id = null, code = '') {
   const l = id && daten.eigene[id];
   const je100 = l ? l.vorgabe[1] === 'ml' || l.vorgabe[1] === 'g' : false;
   const je = l && je100 ? l.vorgabe[1] : 'Stk';
@@ -462,16 +595,21 @@ ${felder((n, i) => `<input id="e-${n.id}" inputmode="decimal" value="${l && l.we
     const neuerName = $('e-name').value.trim();
     if (!neuerName) return;
     const u = $('e-je').value;
-    const kennung = id || `eigen-${Date.now().toString(36)}`;
-    daten.eigene[kennung] = {
-      name: neuerName, art: 'v', namen: [],
-      vorgabe: u === 'Stk' ? [1, 'Stk'] : [u === 'ml' ? 200 : 100, u],
-      gewichte: u === 'Stk' ? { Stk: 100, Portion: 100 } : u === 'ml' ? { Glas: 200, Tasse: 150, EL: 15 } : { Portion: 100, EL: 15, TL: 5 },
-      praeparat: $('e-praeparat').checked,
-      werte: NAEHRSTOFFE.map((n) => {
+    const kennung = id || `eigen-${code || Date.now().toString(36)}`;
+    const werte = NAEHRSTOFFE.map((n) => {
         const text = $(`e-${n.id}`).value.trim().replace(',', '.');
         return text && Number(text) >= 0 ? Number(text) : $('e-praeparat').checked ? 0 : null;
-      }),
+      });
+    // Bei gescannten Produkten bleiben die Packungsgrößen, und was sie selbst einträgt, ist nicht mehr geschätzt.
+    const wieVorher = l && l.vorgabe[1] === u;
+    daten.eigene[kennung] = {
+      name: neuerName, art: 'v', namen: [],
+      ...(l?.code ? { code: l.code, wie: l.wie, geschaetzt: l.geschaetzt.filter((id2) => { const i = NAEHRSTOFFE.findIndex((n) => n.id === id2); return werte[i] !== null && feldzahl(werte[i], 3) === feldzahl(l.werte[i], 3); }) } : {}),
+      vorgabe: wieVorher ? l.vorgabe : u === 'Stk' ? [1, 'Stk'] : [u === 'ml' ? 200 : 100, u],
+      gewichte: wieVorher ? l.gewichte : u === 'Stk' ? { Stk: 100, Portion: 100 } : u === 'ml' ? { Glas: 200, Tasse: 150, EL: 15 } : { Portion: 100, EL: 15, TL: 5 },
+      ...(code ? { code, wie: '', geschaetzt: [] } : {}),
+      praeparat: $('e-praeparat').checked,
+      werte,
     };
     speichere(); blatt.close(); gewaehlt = null; zeige();
     if (seite === 'tag') { zeigeVorschau(); melde('Angelegt. Tippe auf „Eintragen“.'); } else melde(`${neuerName} gespeichert`);

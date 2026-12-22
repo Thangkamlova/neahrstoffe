@@ -1,6 +1,6 @@
 import { NAEHRSTOFFE } from './naehrstoffe.js';
 
-// Alles bleibt im Speicher dieses Geräts. Es wird nichts ins Internet geschickt.
+// Einträge und Angaben bleiben im Speicher dieses Geräts.
 
 const ORT = 'naehrstoffe-v1';
 let speicherbar = true;
@@ -28,6 +28,10 @@ export function pruefe(daten) {
     neu.eigene[id] = {
       name: String(l.name), art: 'v', namen: [], versteckt: !!l.versteckt, praeparat: !!l.praeparat, werte,
       vorgabe: [Number(l.vorgabe[0]) || 1, String(l.vorgabe[1])],
+      ...(/^\d{8,14}$/.test(l.code) ? {
+        code: String(l.code), wie: String(l.wie || ''),
+        geschaetzt: NAEHRSTOFFE.map((n) => n.id).filter((n) => Array.isArray(l.geschaetzt) && l.geschaetzt.includes(n)),
+      } : {}),
       gewichte: Object.fromEntries(Object.entries(l.gewichte).map(([k, x]) => [k, Number(x) || 0])),
     };
   }

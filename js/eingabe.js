@@ -4,13 +4,13 @@ import { GROSS } from './gross.js';
 
 const EINHEITEN = {
   el: 'EL', essloeffel: 'EL', tl: 'TL', teeloeffel: 'TL', handvoll: 'Handvoll', handvol: 'Handvoll',
-  tasse: 'Tasse', tassen: 'Tasse', glas: 'Glas', glaeser: 'Glas', becher: 'Becher', dose: 'Dose', dosen: 'Dose',
+  tasse: 'Tasse', tassen: 'Tasse', glas: 'Glas', glaeser: 'Glas', becher: 'Becher', dose: 'Dose', dosen: 'Dose', packung: 'Packung', packungen: 'Packung', pck: 'Packung',
   scheibe: 'Scheibe', scheiben: 'Scheibe', stueck: 'Stk', stk: 'Stk', tablette: 'Stk', tabletten: 'Stk', kapsel: 'Stk', kapseln: 'Stk',
   portion: 'Portion', portionen: 'Portion', teller: 'Portion', prise: 'Prise', prisen: 'Prise',
   g: 'g', gr: 'g', gramm: 'g', kg: 'kg', ml: 'ml', milliliter: 'ml', l: 'l', liter: 'l',
 };
 // Gewichte in g, falls das Lebensmittel selbst keins für die Einheit nennt
-const ERSATZ = { g: 1, ml: 1, EL: 12, TL: 4, Handvoll: 30, Tasse: 150, Glas: 200, Becher: 150, Dose: 240, Scheibe: 30, Prise: 0.4, Portion: 150, Stk: 100 };
+const ERSATZ = { g: 1, ml: 1, EL: 12, TL: 4, Handvoll: 30, Tasse: 150, Glas: 200, Becher: 150, Dose: 240, Scheibe: 30, Prise: 0.4, Portion: 150, Packung: 200, Stk: 100 };
 
 const BRUECHE = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
 const ZAHLWOERTER = {
@@ -194,7 +194,7 @@ export function gramm(eintrag, l) {
   return eintrag.m * (eintrag.u === 'g' || eintrag.u === 'ml' ? 1 : l.gewichte[eintrag.u] ?? ERSATZ[eintrag.u] ?? 100);
 }
 
-const MEHRZAHL = { Tasse: 'Tassen', Scheibe: 'Scheiben', Portion: 'Portionen', Glas: 'Gläser', Dose: 'Dosen', Prise: 'Prisen' };
+const MEHRZAHL = { Tasse: 'Tassen', Scheibe: 'Scheiben', Portion: 'Portionen', Glas: 'Gläser', Dose: 'Dosen', Prise: 'Prisen', Packung: 'Packungen' };
 const ALS_BRUCH = { 0.25: '¼', 0.5: '½', 0.75: '¾' };
 export function mengeText({ m, u }) {
   const ganz = Math.floor(m);

@@ -1,6 +1,6 @@
 // Damit die App auch ohne Internet startet: erst das Netz fragen, sonst die letzte Kopie nehmen.
-const LAGER = 'naehrstoffe-2';
-const DATEIEN = ['./', 'index.html', 'stil.css', 'manifest.webmanifest', 'js/app.js', 'js/eingabe.js', 'js/gross.js', 'js/lebensmittel.js', 'js/lebensmittel-gross.js', 'js/naehrstoffe.js', 'js/speicher.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const LAGER = 'naehrstoffe-3';
+const DATEIEN = ['./', 'index.html', 'stil.css', 'manifest.webmanifest', 'js/app.js', 'js/eingabe.js', 'js/gross.js', 'js/lebensmittel.js', 'js/lebensmittel-gross.js', 'js/naehrstoffe.js', 'js/produkt.js', 'js/kamera.js', 'js/zxing.js', 'js/zxing_reader.wasm', 'js/speicher.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (ev) => ev.waitUntil(caches.open(LAGER).then((l) => l.addAll(DATEIEN)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (ev) => ev.waitUntil(
