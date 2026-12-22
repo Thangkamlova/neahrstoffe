@@ -1,6 +1,7 @@
 import { LEBENSMITTEL } from './lebensmittel.js';
+import { GROSS } from './gross.js';
 import { NAEHRSTOFFE, ALTERSGRUPPEN, IDEEN, ziele } from './naehrstoffe.js';
-import { lies, liesListe, ergaenze, gramm, mengeText } from './eingabe.js';
+import { SICHER, lies, liesListe, ergaenze, gramm, mengeText } from './eingabe.js';
 import { lade, sichere, pruefe, istSpeicherbar } from './speicher.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +25,10 @@ let bekannterTag = heute();
 let gewaehlt = null; // in der Vorschau angetippte Alternative
 
 const alle = () => ({ ...LEBENSMITTEL, ...daten.eigene });
-const essen = (id) => daten.eigene[id] || LEBENSMITTEL[id];
+const essen = (id) => daten.eigene[id] || LEBENSMITTEL[id] || GROSS[id];
+const feldzahl = (x, stellen) => zahl(x, stellen).replace(/\./g, '');
+const HAUPT = NAEHRSTOFFE.map((n, i) => i).filter((i) => NAEHRSTOFFE[i].haupt);
+const WEITERE = NAEHRSTOFFE.map((n, i) => i).filter((i) => !NAEHRSTOFFE[i].haupt);
 const eintraege = (t) => (daten.tage[t] || []).filter((e) => essen(e.f));
 const hatWas = (t) => eintraege(t).length > 0;
 
@@ -39,9 +43,17 @@ function summe(liste) {
   const s = NAEHRSTOFFE.map(() => 0);
   for (const e of liste) {
     const l = essen(e.f), g = gramm(e, l) / 100;
-    l.werte.forEach((w, i) => { s[i] += w * g; });
+    l.werte.forEach((w, i) => { s[i] += (w ?? 0) * g; });
   }
   return s;
+}
+/** Lebensmittel ohne Wert für diesen Nährstoff, wenn sie zusammen ins Gewicht fallen. Getränke zählen beim Vergleich nicht, sonst verdeckt ein Glas Wasser jede Lücke. */
+function luecke(liste, i) {
+  const g = (e) => gramm(e, essen(e.f));
+  const ohne = liste.filter((e) => essen(e.f).werte[i] === null);
+  const fest = liste.filter((e) => essen(e.f).vorgabe[1] !== 'ml' || ohne.includes(e));
+  const summeG = (l) => l.reduce((a, e) => a + g(e), 0);
+  return ohne.length && summeG(ohne) >= summeG(fest) * 0.1 ? [...new Set(ohne.map((e) => essen(e.f).name))] : [];
 }
 
 /* ---------- Meldung mit Rückgängig ---------- */
@@ -119,12 +131,19 @@ function zeigeVorschau() {
     v.innerHTML = e.text.length > 2 ? `„${esc(e.text)}“ kenne ich noch nicht.<div class="auswahl"><button type="button" data-neu>Selbst anlegen</button></div>` : '';
     return;
   }
-  const id = e.treffer.some((t) => t.id === gewaehlt) ? gewaehlt : e.treffer[0].id;
+  const id = auswahl(e);
+  const knopf = (t) => `<button type="button" data-statt="${esc(t.id)}">${esc(essen(t.id).name)}</button>`;
+  const neu = '<button type="button" data-neu>Selbst anlegen</button>';
+  if (!id) {
+    v.innerHTML = `„${esc(e.text)}“ kenne ich nicht genau. Passt etwas davon?<div class="auswahl">${e.treffer.slice(0, 3).map(knopf).join('')}${neu}</div>`;
+    return;
+  }
   const eintrag = { f: id, ...ergaenze(e.wert, e.einheit, essen(id)) };
   const andere = e.treffer.filter((t) => t.id !== id).slice(0, 3);
-  v.innerHTML = `<b>${esc(mengeText(eintrag))} ${esc(essen(id).name)}</b>, etwa ${zahl(gramm(eintrag, essen(id)))} ${eintrag.u === 'ml' ? 'ml' : 'g'}${
-    andere.length ? `<div class="auswahl">${andere.map((t) => `<button type="button" data-statt="${esc(t.id)}">${esc(essen(t.id).name)}</button>`).join('')}</div>` : ''}`;
+  v.innerHTML = `<b>${esc(mengeText(eintrag))} ${esc(essen(id).name)}</b>, etwa ${zahl(gramm(eintrag, essen(id)))} ${eintrag.u === 'ml' ? 'ml' : 'g'}<div class="auswahl">${andere.map(knopf).join('')}${neu}</div>`;
 }
+/** Was nur entfernt passt, wird nicht einfach eingetragen, sondern erst angeboten. */
+const auswahl = (e) => (e.treffer.some((t) => t.id === gewaehlt) ? gewaehlt : e.treffer[0]?.punkte >= SICHER ? e.treffer[0].id : null);
 
 $('text').addEventListener('input', () => { gewaehlt = null; zeigeVorschau(); });
 $('vorschau').addEventListener('click', (ev) => {
@@ -147,8 +166,11 @@ $('eingabe').addEventListener('submit', (ev) => {
     return;
   }
   const e = lies(text, alle());
-  if (!e.treffer.length) { eigenesBlatt(e.text); return; }
-  const id = e.treffer.some((t) => t.id === gewaehlt) ? gewaehlt : e.treffer[0].id;
+  const id = auswahl(e);
+  if (!id) {
+    if (e.treffer.length) melde('Wähl bitte eins aus oder leg es selbst an.'); else eigenesBlatt(e.text);
+    return;
+  }
   const neu = { f: id, ...ergaenze(e.wert, e.einheit, essen(id)) };
   if (!(neu.m > 0)) { melde('Die Menge muss größer als 0 sein.'); return; }
   leeren();
@@ -178,27 +200,36 @@ function zeigeTag() {
   const s = summe(liste), z = ziele(daten.profil);
   const gestern = plus(heute(), -1);
   const fragen = tag === heute() && !hatWas(gestern) && !daten.ohne[gestern];
-  const erreicht = s.filter((x, i) => x >= z[i]).length;
+  const erreicht = HAUPT.filter((i) => s[i] >= z[i]).length;
 
   $('inhalt').innerHTML = `
 ${fragen ? `<section class="gestern"><b>Gestern ist noch leer</b>Weißt du noch, was es gab?
   <div class="reihe"><button class="knopf haupt" data-tat="gestern">Gestern nachtragen</button><button class="knopf" data-tat="ohne">Überspringen</button></div></section>` : ''}
-<h2>${liste.length ? `${erreicht} von ${NAEHRSTOFFE.length} Zielen erreicht` : 'Noch nichts eingetragen'}</h2>
+<h2>${liste.length ? `${erreicht} von ${HAUPT.length} Zielen erreicht` : 'Noch nichts eingetragen'}</h2>
 ${liste.length ? '' : '<p class="leise">Trag nach und nach alles ein, was du am Tag isst. Das Frühstück ist nur eine Abkürzung und muss nicht dabei sein.</p>'}
-<ul class="balken">${NAEHRSTOFFE.map((n, i) => {
+${balken(HAUPT, liste, s, z)}
+<details class="mehr" data-n="weitere" ${offen.has('weitere') ? 'open' : ''}><summary>Alle Nährstoffe: ${WEITERE.length} weitere</summary>
+${balken(WEITERE, liste, s, z)}</details>
+<p class="leise">Tippe auf einen Balken, um zu sehen, wofür der Nährstoff da ist und woher er heute kommt. Löffel und Stücke sind Schätzwerte.</p>
+${ideen(s, z, liste)}
+${liste.length ? `<h2 id="gegessen">Gegessen</h2>${gegessen(liste)}` : ''}`;
+}
+
+function balken(auswahl, liste, s, z) {
+  return `<ul class="balken">${auswahl.map((i) => {
+    const n = NAEHRSTOFFE[i];
     const p = Math.round((s[i] / z[i]) * 100);
     const da = s[i] >= z[i];
+    const fehlt = luecke(liste, i);
     const woher = liste.map((e) => ({ e, x: summe([e])[i] })).filter((q) => q.x > 0).sort((a, b) => b.x - a.x).slice(0, 4);
-    return `<li class="${da ? 'erreicht' : ''}"><details data-n="${n.id}" ${offen.has(n.id) ? 'open' : ''}><summary>
-<div class="kopf"><b>${n.name}</b><span class="leise">${da ? '✓ ' : ''}<strong>${da ? Math.max(p, 100) : Math.min(p, 99)} %</strong></span></div>
+    return `<li class="${n.ruhig ? 'ruhig' : da ? 'erreicht' : ''}"><details data-n="${n.id}" ${offen.has(n.id) ? 'open' : ''}><summary>
+<div class="kopf"><b>${n.name}</b><span class="leise">${da && !n.ruhig ? '✓ ' : fehlt.length && !da ? 'mind. ' : ''}<strong>${da ? Math.max(p, 100) : Math.min(p, 99)} %</strong></span></div>
 <div class="bahn"><i style="width:${Math.min(p, 100)}%"></i></div></summary>
-<div class="quellen"><div><span>Bisher ${zahl(s[i], n.stellen)} ${n.einheit}</span><span>Ziel ${zahl(z[i], n.stellen)} ${n.einheit}</span></div>
+<div class="quellen"><div><span>Bisher ${zahl(s[i], n.stellen)} ${n.einheit}</span><span>${n.ruhig ? 'Richtwert' : 'Ziel'} ${zahl(z[i], n.stellen)} ${n.einheit}</span></div>
 ${woher.map((q) => `<div><span>${esc(essen(q.e.f).name)}</span><span>${zahl(q.x, n.stellen + 1)} ${n.einheit}</span></div>`).join('')}
-${n.hinweis ? `<p>${n.hinweis}</p>` : ''}</div></details></li>`;
-  }).join('')}</ul>
-<p class="leise">Tippe auf einen Balken, um zu sehen, woher es kommt. Löffel und Stücke sind Schätzwerte.</p>
-${ideen(s, z)}
-${liste.length ? `<h2 id="gegessen">Gegessen</h2>${gegessen(liste)}` : ''}`;
+${fehlt.length ? `<p>Kein Wert bekannt für: ${esc(fehlt.slice(0, 4).join(', '))}${fehlt.length > 4 ? ` und ${fehlt.length - 4} weitere` : ''}. Du hast also vielleicht mehr davon gegessen.</p>` : ''}
+<p><b>Wofür?</b> ${n.wofuer}</p>${n.beachten ? `<p><b>Gut zu wissen:</b> ${n.beachten}</p>` : ''}</div></details></li>`;
+  }).join('')}</ul>`;
 }
 
 function gegessen(liste) {
@@ -209,9 +240,10 @@ function gegessen(liste) {
 ${zeilen((e) => e.v)}<div class="reihe"><button class="knopf" data-tat="ohne-fruehstueck">Frühstück entfernen</button></div></details>` : ''}`;
 }
 
-function ideen(s, z) {
+function ideen(s, z, liste) {
   const erlaubt = { v: 'v', e: 've', a: 'vea' }[daten.profil.art];
-  const luecken = NAEHRSTOFFE.map((n, i) => ({ n, i, p: s[i] / z[i] })).filter((l) => l.p < 1 && l.n.id !== 'd').sort((a, b) => a.p - b.p).slice(0, 3);
+  const luecken = HAUPT.map((i) => ({ n: NAEHRSTOFFE[i], i, p: s[i] / z[i], unklar: luecke(liste, i).length > 0 }))
+    .filter((l) => l.p < 1 && l.n.id !== 'd').sort((a, b) => a.unklar - b.unklar || a.p - b.p).slice(0, 3);
   if (!luecken.length || !s.some((x) => x > 0)) return '';
   return `<h2>Das passt noch dazu</h2>${luecken.map(({ n, i }) => {
     const passt = IDEEN[n.id].filter(([id]) => erlaubt.includes(LEBENSMITTEL[id].art)).slice(0, 3).map(([f, m, u]) => {
@@ -231,26 +263,36 @@ function zeigeWoche() {
   // Der laufende Tag ist noch nicht fertig und zählt deshalb nicht im Durchschnitt.
   const fertig = s.filter((x, i) => x && tage[i] < jetzt);
   const leereTage = tage.filter((t, i) => !s[i] && t < jetzt && !daten.ohne[t]);
+  const reihen = (auswahl) => `<ul class="woche">${auswahl.map((i) => {
+    const n = NAEHRSTOFFE[i];
+    const schnitt = fertig.length ? fertig.reduce((a, x) => a + x[i], 0) / fertig.length / z[i] : null;
+    const mind = schnitt !== null && schnitt < 1 && tage.some((t) => t < jetzt && luecke(eintraege(t), i).length);
+    const oftDa = fertig.filter((x) => x[i] >= z[i]).length;
+    return `<li><div><b>${n.name}</b>${schnitt === null ? '' : `<strong>${mind ? 'mind. ' : ''}${Math.round(schnitt * 100)} %</strong>${n.ruhig ? '' : `<div class="leise">Ziel an ${oftDa} von ${fertig.length} ${fertig.length === 1 ? 'Tag' : 'Tagen'}</div>`}`}</div>
+<div class="tage">${tage.map((t, k) => {
+      const p = s[k] ? s[k][i] / z[i] : 0;
+      const text = `${datumText(t, { weekday: 'long' })}: ${s[k] ? `${Math.round(p * 100)} %` : 'nichts eingetragen'}`;
+      return `<button data-tag="${t}" class="${t === jetzt ? 'heute' : ''}" title="${text}" aria-label="${n.name}, ${text}" ${t > jetzt ? 'disabled' : ''}>
+<div class="saeule"><i class="${n.ruhig ? 'ruhig' : p >= 1 ? 'erreicht' : ''}" style="height:${s[k] ? Math.max(2, Math.min(p, 1.25) * 48) : 0}px"></i></div><span>${datumText(t, { weekday: 'short' }).slice(0, 2)}</span></button>`;
+    }).join('')}</div></li>`;
+  }).join('')}</ul>`;
 
   $('inhalt').innerHTML = `
 <h2>${fertig.length ? `Durchschnitt aus ${fertig.length} ${fertig.length === 1 ? 'Tag' : 'Tagen'}` : 'Noch kein ganzer Tag eingetragen'}</h2>
 <p class="leise">${tage.includes(jetzt) && s[tage.indexOf(jetzt)] ? 'Heute zählt erst morgen mit. ' : ''}Ein einzelner Tag darf ruhig mal niedriger sein, die Woche zählt.</p>
 <div class="zeichen leise"><span>noch unter dem Ziel</span><span class="ja">Ziel erreicht</span><span class="ziel">100 %</span></div>
-<ul class="woche">${NAEHRSTOFFE.map((n, i) => {
-    const schnitt = fertig.length ? fertig.reduce((a, x) => a + x[i], 0) / fertig.length / z[i] : null;
-    const oftDa = fertig.filter((x) => x[i] >= z[i]).length;
-    return `<li><div><b>${n.name}</b>${schnitt === null ? '' : `<strong>${Math.round(schnitt * 100)} %</strong><div class="leise">Ziel an ${oftDa} von ${fertig.length} ${fertig.length === 1 ? 'Tag' : 'Tagen'}</div>`}</div>
-<div class="tage">${tage.map((t, k) => {
-      const p = s[k] ? s[k][i] / z[i] : 0;
-      const text = `${datumText(t, { weekday: 'long' })}: ${s[k] ? `${Math.round(p * 100)} %` : 'nichts eingetragen'}`;
-      return `<button data-tag="${t}" class="${t === jetzt ? 'heute' : ''}" title="${text}" aria-label="${n.name}, ${text}" ${t > jetzt ? 'disabled' : ''}>
-<div class="saeule"><i class="${p >= 1 ? 'erreicht' : ''}" style="height:${s[k] ? Math.max(2, Math.min(p, 1.25) * 48) : 0}px"></i></div><span>${datumText(t, { weekday: 'short' }).slice(0, 2)}</span></button>`;
-    }).join('')}</div></li>`;
-  }).join('')}</ul>
+${reihen(HAUPT)}
+<details class="mehr" data-n="weitere" ${offen.has('weitere') ? 'open' : ''}><summary>Alle Nährstoffe: ${WEITERE.length} weitere</summary>
+${reihen(WEITERE)}</details>
 ${leereTage.length ? `<h2>Tage zum Nachtragen</h2><div class="reihe">${leereTage.map((t) => `<button class="knopf" data-tag="${t}">${datumText(t, { weekday: 'long' })}</button>`).join('')}</div>` : ''}`;
 }
 
 /* ---------- Einstellungen ---------- */
+/** Ein Feld je Nährstoff, die selteneren eingeklappt. */
+function felder(feld, kennung) {
+  const gitter = (auswahl) => `<div class="zwei">${auswahl.map((i) => `<label>${NAEHRSTOFFE[i].name} <span class="leise">${NAEHRSTOFFE[i].einheit}</span>${feld(NAEHRSTOFFE[i], i)}</label>`).join('')}</div>`;
+  return `${gitter(HAUPT)}<details class="mehr" id="${kennung}" ${offen.has(kennung) ? 'open' : ''}><summary>Weitere Nährstoffe</summary>${gitter(WEITERE)}</details>`;
+}
 function zeigeMehr() {
   const p = daten.profil, z = ziele(p);
   const eigene = Object.entries(daten.eigene).filter(([, l]) => !l.versteckt);
@@ -266,7 +308,7 @@ function zeigeMehr() {
 <label>Vorschläge<select id="art">${[['v', 'nur pflanzlich'], ['e', 'auch Milch und Eier'], ['a', 'auch Fisch und Fleisch']].map(([k, n]) => `<option value="${k}" ${k === p.art ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
 <details class="mehr" id="zielwerte" ${offen.has('zielwerte') ? 'open' : ''}><summary>Zielwerte ansehen oder ändern</summary>
 <p class="leise">Referenzwerte der Deutschen Gesellschaft für Ernährung für ${p.geschlecht === 'm' ? 'Jungen und Männer' : 'Mädchen und Frauen'}. Hat euch eine Ärztin oder ein Arzt andere Werte genannt, tragt sie hier ein.</p>
-<div class="zwei">${NAEHRSTOFFE.map((n, i) => `<label>${n.name} <span class="leise">${n.einheit}</span><input id="ziel-${n.id}" data-ziel="${n.id}" inputmode="decimal" value="${zahl(z[i], 2).replace(/\./g, '')}"></label>`).join('')}</div>
+${felder((n, i) => `<input id="ziel-${n.id}" data-ziel="${n.id}" inputmode="decimal" value="${feldzahl(z[i], 2)}">`, 'zielwerte-weitere')}
 <div class="reihe"><button class="knopf" data-tat="ziele-zurueck">Zurück zu den DGE-Werten</button></div></details>
 
 <h2>Eigene Lebensmittel und Präparate</h2>
@@ -283,7 +325,9 @@ ${eigene.length ? `<ul class="liste">${eigene.map(([id, l]) => `<li><button data
 <div class="reihe"><button class="knopf haupt" data-tat="sichern">Sicherung speichern</button><label class="knopf" style="margin:0;display:grid;place-items:center">Sicherung laden<input id="laden" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0"></label></div>
 
 <h2>Woher die Zahlen kommen</h2>
-<p class="leise">Nährwerte: USDA SR28, Jod aus deutschen Übersichten. Angereicherte Drinks, Joghurts, Quark, Pizza und Brot sind geschätzt. Für Flohsamenschalen fehlen Werte, sie zählen mit 0. Die App ersetzt keine Beratung.</p>`;
+<p class="leise">Nährwerte: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel (BLS), Version 4.0, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://doi.org/10.25826/Data20251217-134202-0" target="_blank" rel="noopener">DOI 10.25826/Data20251217-134202-0</a>, Auswahl und gerundet.</p>
+<p class="leise">Selen steht dort nicht. Für einige Lebensmittel kommen die Werte aus Übersichten der DGE und von onmeda.de, bei den übrigen fehlen sie. Hanfsamen, Tempeh und Zimt stammen aus der US-Datenbank des USDA. Für Flohsamenschalen gibt es keine Werte. Steht vor einer Zahl „mind.“, fehlen bei einem Teil des Essens Werte.</p>
+<p class="leise">Zielwerte: Deutsche Gesellschaft für Ernährung (DGE). Die Gewichte für Löffel, Stücke und Portionen sind geschätzt. Die App ersetzt keine Beratung.</p>`;
 }
 
 $('inhalt').addEventListener('change', async (ev) => {
@@ -335,7 +379,7 @@ function eintragBlatt(i) {
   const einheiten = [...new Set([e.u, ...Object.keys(l.gewichte), l.vorgabe[1] === 'ml' ? 'ml' : 'g'])];
   oeffne(`<form method="dialog"><h2>${esc(l.name)}</h2>
 <div class="menge"><button type="button" data-schritt="-1" aria-label="Weniger">−</button>
-<input id="menge" inputmode="decimal" aria-label="Menge" value="${zahl(e.m, 2).replace(/\./g, '')}">
+<input id="menge" inputmode="decimal" aria-label="Menge" value="${feldzahl(e.m, 2)}">
 <select id="einheit" aria-label="Einheit">${einheiten.map((u) => `<option value="${esc(u)}" ${u === e.u ? 'selected' : ''}>${u === 'Stk' ? 'Stück' : esc(u)}</option>`).join('')}</select>
 <button type="button" data-schritt="1" aria-label="Mehr">+</button></div>
 <div class="reihe"><button class="knopf haupt" id="ok">Fertig</button><button type="button" class="knopf" id="weg">Löschen</button></div></form>`);
@@ -409,8 +453,9 @@ function eigenesBlatt(name = '', id = null) {
   oeffne(`<form><h2>${l ? 'Ändern' : 'Neu anlegen'}</h2>
 <label>Name<input id="e-name" required maxlength="60" value="${esc(l ? l.name : name)}"></label>
 <label>Die Werte gelten für<select id="e-je">${[['Stk', '1 Stück, Tablette oder Portion'], ['g', '100 g'], ['ml', '100 ml']].map(([k, n]) => `<option value="${k}" ${k === je ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-<p class="leise" style="margin-top:14px">Trag ein, was auf der Packung steht. Der Rest darf leer bleiben.</p>
-<div class="zwei">${NAEHRSTOFFE.map((n, i) => `<label>${n.name} <span class="leise">${n.einheit}</span><input id="e-${n.id}" inputmode="decimal" value="${l && l.werte[i] ? zahl(l.werte[i], 3).replace(/\./g, '') : ''}"></label>`).join('')}</div>
+<label class="haken"><input type="checkbox" id="e-praeparat" ${l?.praeparat ? 'checked' : ''}> Das ist ein Präparat, zum Beispiel eine Tablette</label>
+<p class="leise" style="margin-top:14px">Trag ein, was auf der Packung steht. Leere Felder gelten als unbekannt, bei einem Präparat als 0.</p>
+${felder((n, i) => `<input id="e-${n.id}" inputmode="decimal" value="${l && l.werte[i] !== null && !(l.praeparat && !l.werte[i]) ? feldzahl(l.werte[i], 3) : ''}">`, 'eigen-weitere')}
 <div class="reihe"><button class="knopf haupt">Speichern</button>${l ? '<button type="button" class="knopf" id="e-weg">Entfernen</button>' : ''}<button type="button" class="knopf" data-zu>Abbrechen</button></div></form>`);
   blatt.querySelector('form').onsubmit = (ev) => {
     ev.preventDefault();
@@ -422,7 +467,11 @@ function eigenesBlatt(name = '', id = null) {
       name: neuerName, art: 'v', namen: [],
       vorgabe: u === 'Stk' ? [1, 'Stk'] : [u === 'ml' ? 200 : 100, u],
       gewichte: u === 'Stk' ? { Stk: 100, Portion: 100 } : u === 'ml' ? { Glas: 200, Tasse: 150, EL: 15 } : { Portion: 100, EL: 15, TL: 5 },
-      werte: NAEHRSTOFFE.map((n) => Math.max(0, Number($(`e-${n.id}`).value.replace(',', '.')) || 0)),
+      praeparat: $('e-praeparat').checked,
+      werte: NAEHRSTOFFE.map((n) => {
+        const text = $(`e-${n.id}`).value.trim().replace(',', '.');
+        return text && Number(text) >= 0 ? Number(text) : $('e-praeparat').checked ? 0 : null;
+      }),
     };
     speichere(); blatt.close(); gewaehlt = null; zeige();
     if (seite === 'tag') { zeigeVorschau(); melde('Angelegt. Tippe auf „Eintragen“.'); } else melde(`${neuerName} gespeichert`);

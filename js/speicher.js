@@ -1,3 +1,5 @@
+import { NAEHRSTOFFE } from './naehrstoffe.js';
+
 // Alles bleibt im Speicher dieses Geräts. Es wird nichts ins Internet geschickt.
 
 const ORT = 'naehrstoffe-v1';
@@ -19,9 +21,12 @@ export function pruefe(daten) {
   neu.vorlage = typeof daten.vorlage === 'string' ? daten.vorlage : '';
   for (const [id, l] of Object.entries(daten.eigene || {})) {
     if (!/^eigen-[\w-]+$/.test(id) || !objekt(l) || !objekt(l.gewichte)
-      || !Array.isArray(l.vorgabe) || !Array.isArray(l.werte) || l.werte.length !== 8) continue;
+      || !Array.isArray(l.vorgabe) || !Array.isArray(l.werte) || l.werte.length < 8) continue;
+    // Bis Dezember 2026 gab es nur acht Nährstoffe, leere Felder standen dort als 0.
+    const alt = l.werte.length === 8;
+    const werte = NAEHRSTOFFE.map((_, i) => (Number.isFinite(l.werte[i]) && !(alt && l.werte[i] === 0) ? l.werte[i] : l.praeparat ? 0 : null));
     neu.eigene[id] = {
-      name: String(l.name), art: 'v', namen: [], versteckt: !!l.versteckt, werte: l.werte.map((x) => Number(x) || 0),
+      name: String(l.name), art: 'v', namen: [], versteckt: !!l.versteckt, praeparat: !!l.praeparat, werte,
       vorgabe: [Number(l.vorgabe[0]) || 1, String(l.vorgabe[1])],
       gewichte: Object.fromEntries(Object.entries(l.gewichte).map(([k, x]) => [k, Number(x) || 0])),
     };

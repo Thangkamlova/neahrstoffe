@@ -1,3 +1,5 @@
+import { GROSS } from './gross.js';
+
 // Macht aus "1 TL Amaranth" ein Lebensmittel mit Menge und Einheit.
 
 const EINHEITEN = {
@@ -57,6 +59,45 @@ function namenVon(lebensmittel) {
   return zwischenspeicher.get(lebensmittel);
 }
 
+/* Große Liste: Namen wie "Karotte/Möhre, gedünstet". Umlaute zählen wie der Grundvokal, damit "Nüsse" zu "Nuss" passt. */
+const glatt = (wort) => wort.replace(/([aou])e/g, '$1');
+const ZUSTAND = new Set(kern('roh gekocht gedünstet gebraten gebacken gegrillt gedämpft pochiert getrocknet ohne Fett Pfanne Ofen Konserve abgetropft geröstet').map(glatt));
+const VORZUG = { roh: 'FGHQT', gekocht: 'CEKUV' };
+let grosse;
+function grosseListe() {
+  return grosse ??= Object.entries(GROSS).map(([id, l]) => {
+    const worte = kern(l.name).map(glatt);
+    return { id, worte, erstes: kern(l.name.split(/[\s,(]/)[0]).map(glatt), rest: worte.filter((w) => !ZUSTAND.has(w)).length, gruppe: id[4] };
+  });
+}
+function punkteGross(gesucht, l) {
+  let summe = 0;
+  for (const w of gesucht) {
+    if (l.worte.includes(w)) { summe += 64; continue; }
+    // Noch nicht fertig getippt oder andere Endung. Kommt viel dazu, ist es meist etwas anderes: Linsen, Linsensuppe.
+    const lang = w.length >= 4 && l.worte.find((x) => x.startsWith(w));
+    if (!lang) return 0;
+    summe += lang.length - w.length <= 3 ? 52 : 20;
+  }
+  const extra = Math.max(0, l.rest - gesucht.length);
+  let p = summe / gesucht.length - Math.min(12, extra * 2) + (gesucht.some((w) => l.erstes.includes(w)) ? 3 : 0);
+  const zustand = l.worte.filter((w) => ZUSTAND.has(w) && !gesucht.includes(w));
+  p -= zustand.length * 0.5;
+  if (zustand.length === 1 && VORZUG[zustand[0]]?.includes(l.gruppe)) p += 1;
+  return p;
+}
+function sucheGross(gesucht) {
+  const worte = gesucht.map(glatt);
+  if (!worte.length || worte.join('').length < 3) return [];
+  const bewertet = grosseListe().map((l) => ({ id: l.id, punkte: punkteGross(worte, l) })).filter((t) => t.punkte >= 1);
+  if (bewertet.length || worte.join('').length < 5) return bewertet;
+  // Tippfehler
+  return grosseListe().map((l) => {
+    const d = worte.reduce((a, w) => a + Math.min(...l.worte.map((x) => (Math.abs(x.length - w.length) > 1 || w.length < 5 ? (x === w ? 0 : 9) : abstand(w, x)))), 0);
+    return { id: l.id, punkte: d <= worte.length ? 43 - d - Math.min(12, Math.max(0, l.rest - worte.length) * 2) : 0 };
+  }).filter((t) => t.punkte >= 1);
+}
+
 /** Passende Lebensmittel, bestes zuerst. */
 export function suche(text, lebensmittel, anzahl = 4) {
   const gesucht = kern(text);
@@ -64,6 +105,7 @@ export function suche(text, lebensmittel, anzahl = 4) {
     .filter(([, l]) => !l.versteckt)
     .map(([id, l]) => ({ id, punkte: Math.max(...namenVon(l).map((n) => punkte(gesucht, n))) + (id.startsWith('eigen-') ? 0.5 : 0) }))
     .filter((t) => t.punkte >= 1)
+    .concat(sucheGross(gesucht))
     .sort((x, y) => y.punkte - x.punkte)
     .slice(0, anzahl);
 }
@@ -111,7 +153,7 @@ export function lies(text, lebensmittel) {
   }
   if (einheit === 'kg' || einheit === 'l') { wert = (wert ?? 1) * 1000; einheit = einheit === 'kg' ? 'g' : 'ml'; }
   const treffer = suche(rest, lebensmittel);
-  return { text: rest, wert, einheit, treffer, ...ergaenze(wert, einheit, lebensmittel[treffer[0]?.id]) };
+  return { text: rest, wert, einheit, treffer, ...ergaenze(wert, einheit, lebensmittel[treffer[0]?.id] ?? GROSS[treffer[0]?.id]) };
 }
 
 /** Füllt fehlende Menge oder Einheit mit der Vorgabe des Lebensmittels. */
@@ -125,17 +167,22 @@ export function ergaenze(wert, einheit, l) {
   return { m: wert, u: vorgabeEinheit === 'ml' ? 'Glas' : vorgabeEinheit === 'g' ? 'Portion' : vorgabeEinheit };
 }
 
+/** Ab so vielen Punkten darf ein Treffer ohne Nachfrage gelten. */
+export const SICHER = 30;
+// In einer Liste schaut niemand jede Zeile an: Was nur entfernt passt, gilt dort als unbekannt.
+const sicher = (e) => ({ ...e, treffer: e.treffer[0]?.punkte >= SICHER ? e.treffer : [] });
+
 /** Eine ganze Liste, durch Zeilen, Kommas oder "und" getrennt. */
 export function liesListe(text, lebensmittel) {
   const teile = text.replace(/(\d),(\d)/g, '$1.$2').split(/[\n;,()+•]|\s+und\s+/i)
     .map((t) => t.replace(/^\s*[-*]\s+/, '').trim()).filter(Boolean);
   let vorher = null;
   return teile.map((teil) => {
-    const e = lies(teil, lebensmittel);
+    const e = sicher(lies(teil, lebensmittel));
     // "2 EL jeweils Amaranth und Quinoa": die Menge gilt für beide
     if (vorher && e.wert === null && e.einheit === null) {
       const art = /gepufft\S*/i.exec(vorher.teil)?.[0];
-      const neu = lies(`${vorher.wert} ${vorher.einheit || ''} ${art || ''} ${teil}`, lebensmittel);
+      const neu = sicher(lies(`${vorher.wert} ${vorher.einheit || ''} ${art || ''} ${teil}`, lebensmittel));
       if (neu.treffer.length) return { ...neu, eingabe: teil };
     }
     vorher = /\bje(weils)?\b/i.test(teil) ? { ...e, teil } : null;
