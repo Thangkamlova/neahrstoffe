@@ -78,6 +78,9 @@ h1 small { display: block; font-size: 15px; font-weight: 500; margin-top: 3px; c
 .quellen p { margin: 8px 0 0; }
 .quellen p b { color: var(--text); }
 .quellen div { display: flex; justify-content: space-between; gap: 12px; }
+.quellen summary { min-height: 44px; color: var(--text); }
+.quellen summary::before { content: "▸ "; }
+.quellen details[open] > summary::before { content: "▾ "; }
 
 .liste { list-style: none; margin: 0; padding: 0; }
 .liste button { display: flex; width: 100%; justify-content: space-between; gap: 12px; align-items: center; min-height: 50px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--linie); background: none; text-align: start; }

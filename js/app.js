@@ -223,12 +223,20 @@ function balken(auswahl, liste, s, z) {
     const p = Math.round((s[i] / z[i]) * 100);
     const da = s[i] >= z[i];
     const fehlt = luecke(liste, i);
-    const woher = liste.map((e) => ({ e, x: summe([e])[i] })).filter((q) => q.x > 0).sort((a, b) => b.x - a.x).slice(0, 4);
+    // Jedes Lebensmittel einmal, auch wenn es mehrmals am Tag vorkommt
+    const woher = [...new Set(liste.map((e) => e.f))].map((f) => ({ f, x: summe(liste.filter((e) => e.f === f))[i] })).filter((q) => q.x > 0).sort((a, b) => b.x - a.x);
+    const zeile = ({ f, x }) => {
+      const kleinstes = 10 ** -(n.stellen + 1);
+      return `<div><span>${esc(essen(f).name)}${essen(f).geschaetzt?.includes(n.id) ? ' (geschätzt)' : ''}</span><span>${x < kleinstes ? `unter ${zahl(kleinstes, 3)}` : zahl(x, n.stellen + 1)} ${n.einheit}</span></div>`;
+    };
+    // Höchstens sechs auf einmal, der Rest ist einen Tipp entfernt. Ein einzelner Rest passt noch dazu.
+    const vorne = woher.length <= 7 ? woher : woher.slice(0, 6), rest = woher.slice(vorne.length);
     return `<li class="${n.ruhig ? 'ruhig' : da ? 'erreicht' : ''}"><details data-n="${n.id}" ${offen.has(n.id) ? 'open' : ''}><summary>
 <div class="kopf"><b>${n.name}</b><span class="leise">${da && !n.ruhig ? '✓ ' : fehlt.length && !da ? 'mind. ' : ''}<strong>${da ? Math.max(p, 100) : Math.min(p, 99)} %</strong></span></div>
 <div class="bahn"><i style="width:${Math.min(p, 100)}%"></i></div></summary>
 <div class="quellen"><div><span>Bisher ${zahl(s[i], n.stellen)} ${n.einheit}</span><span>${n.ruhig ? 'Richtwert' : 'Ziel'} ${zahl(z[i], n.stellen)} ${n.einheit}</span></div>
-${woher.map((q) => `<div><span>${esc(essen(q.e.f).name)}${essen(q.e.f).geschaetzt?.includes?.(n.id) ? ' (geschätzt)' : ''}</span><span>${zahl(q.x, n.stellen + 1)} ${n.einheit}</span></div>`).join('')}
+${vorne.map(zeile).join('')}
+${rest.length ? `<details class="mehr" data-n="${n.id}-rest" ${offen.has(`${n.id}-rest`) ? 'open' : ''}><summary>Kleinere Mengen aus ${rest.length} weiteren Lebensmitteln</summary>${rest.map(zeile).join('')}</details>` : ''}
 ${fehlt.length ? `<p>Kein Wert bekannt für: ${esc(fehlt.slice(0, 4).join(', '))}${fehlt.length > 4 ? ` und ${fehlt.length - 4} weitere` : ''}. Du hast also vielleicht mehr davon gegessen.</p>` : ''}
 <p><b>Wofür?</b> ${n.wofuer}</p>${n.beachten ? `<p><b>Gut zu wissen:</b> ${n.beachten}</p>` : ''}</div></details></li>`;
   }).join('')}</ul>`;
