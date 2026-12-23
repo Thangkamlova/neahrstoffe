@@ -724,6 +724,15 @@ $('inhalt').addEventListener('contextmenu', (ev) => { if (ev.target.closest('.zu
 addEventListener('pointerdown', (ev) => { if (!$('inhalt').contains(ev.target)) ausgeloest = false; }, true);
 addEventListener('click', (ev) => { if (ausgeloest) { ausgeloest = false; ev.preventDefault(); ev.stopPropagation(); } }, true);
 
+// Es ist immer nur ein Balken aufgeklappt. Der angetippte bleibt dabei unter dem Finger, auch wenn darüber etwas zuklappt.
+const BALKEN = NAEHRSTOFFE.map((n) => `details[data-n="${n.id}"]`).join();
+$('inhalt').addEventListener('click', (ev) => {
+  const kopf = ev.target.closest('summary');
+  if (!kopf?.parentElement.matches(BALKEN) || kopf.parentElement.open) return;
+  const vorher = kopf.getBoundingClientRect().top;
+  for (const d of $('inhalt').querySelectorAll(BALKEN)) d.open = false;
+  scrollBy(0, kopf.getBoundingClientRect().top - vorher);
+});
 $('inhalt').addEventListener('toggle', (ev) => {
   const n = ev.target.dataset.n || ev.target.id;
   if (ev.target.open) offen.add(n); else offen.delete(n);
