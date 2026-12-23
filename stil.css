@@ -70,9 +70,15 @@ h1 small { display: block; font-size: 15px; font-weight: 500; margin-top: 3px; c
 .kopf b { font-weight: 650; }
 .kopf .leise { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kopf strong { color: var(--text); font-size: 17px; }
-.bahn { height: 12px; border-radius: 6px; background: var(--linie); margin-top: 7px; overflow: hidden; }
+.bahn { display: flex; height: 12px; border-radius: 6px; background: var(--linie); margin-top: 7px; overflow: hidden; }
 .bahn i { display: block; height: 100%; border-radius: 6px; background: var(--auf-weg); transition: width .35s; }
 .erreicht .bahn i { background: var(--erreicht); }
+.balken .bahn i.neu { background: var(--kaki); transform-origin: left; }
+@media (prefers-reduced-motion: no-preference) { .bahn i.neu { animation: wachsen .7s ease-out; } }
+@keyframes wachsen { from { transform: scaleX(0); } }
+.plus { margin-inline-end: 6px; padding: 1px 8px; border-radius: 9px; background: var(--kaki); color: #2a1600; font-weight: 700; }
+.neu-dazu { margin-bottom: 6px; }
+.neu-dazu::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-inline-end: 7px; background: var(--kaki); }
 .ruhig .bahn i { background: var(--leise); }
 .quellen { padding: 2px 0 12px; font-size: 15px; color: var(--leise); }
 .quellen p { margin: 8px 0 0; }

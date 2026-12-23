@@ -65,16 +65,29 @@ function melde(text, zurueck) {
   const m = $('meldung');
   m.innerHTML = `<span>${esc(text)}</span>${zurueck ? '<button>Rückgängig</button>' : ''}`;
   if (zurueck) m.querySelector('button').onclick = () => { m.innerHTML = ''; zurueck(); };
-  uhr = setTimeout(() => { m.innerHTML = ''; }, 6000);
+  uhr = setTimeout(() => { m.innerHTML = ''; }, 8000);
 }
 function aendere(t, liste, text) {
   const vorher = daten.tage[t] || [];
   const ohne = daten.ohne[t];
+  zuletzt = null;
   setze(t, liste);
   zeige();
-  melde(text, () => { setze(t, vorher); if (ohne) { daten.ohne[t] = 1; speichere(); } zeige(); });
+  melde(text, () => { zuletzt = null; setze(t, vorher); if (ohne) { daten.ohne[t] = 1; speichere(); } zeige(); });
 }
-const trageEin = (neu, text) => aendere(tag, [...(daten.tage[tag] || []), ...neu], text);
+/** Der letzte Eintrag, damit die Balken zeigen, was er gebracht hat. Gilt bis zur nächsten Änderung oder bis zum Neustart. */
+let zuletzt = null;
+const prozent = (s, z, i) => Math.round((s[i] / z[i]) * 100);
+function trageEin(neu, was) {
+  $('text').blur(); // sonst verdeckt die Tastatur die Balken und die Meldung
+  const vorher = summe(eintraege(tag)), z = ziele(daten.profil);
+  const nachher = summe([...eintraege(tag), ...neu]);
+  const plusse = HAUPT.map((i) => ({ i, p: prozent(nachher, z, i) - prozent(vorher, z, i) })).filter((x) => x.p >= 1).sort((a, b) => b.p - a.p);
+  const text = plusse.length ? plusse.slice(0, 3).map(({ i, p }) => `${NAEHRSTOFFE[i].name}\u00a0+${zahl(p)}\u00a0%`).join(', ') : 'Die Balken ändern sich dadurch kaum.';
+  aendere(tag, [...(daten.tage[tag] || []), ...neu], `${was}: ${text}`);
+  zuletzt = { tag, was, vorher };
+  zeige();
+}
 
 /* ---------- Kopf ---------- */
 function zeigeKopf() {
@@ -164,7 +177,7 @@ $('eingabe').addEventListener('submit', (ev) => {
     const e = liesListe(text, alle());
     const gut = e.filter((x) => x.treffer.length && x.m > 0);
     leeren(e.filter((x) => !x.treffer.length).map((x) => x.eingabe).join(', '));
-    if (gut.length) trageEin(gut.map((x) => ({ f: x.treffer[0].id, m: x.m, u: x.u })), `${gut.length} Sachen eingetragen`);
+    if (gut.length) trageEin(gut.map((x) => ({ f: x.treffer[0].id, m: x.m, u: x.u })), gut.length === 1 ? essen(gut[0].treffer[0].id).name : `${gut.length} Sachen`);
     return;
   }
   const e = lies(text, alle());
@@ -176,19 +189,19 @@ $('eingabe').addEventListener('submit', (ev) => {
   const neu = { f: id, ...ergaenze(e.wert, e.einheit, essen(id)) };
   if (!(neu.m > 0)) { melde('Die Menge muss größer als 0 sein.'); return; }
   leeren();
-  trageEin([neu], `${essen(id).name} eingetragen`);
+  trageEin([neu], essen(id).name);
 });
 $('knoepfe').addEventListener('click', (ev) => {
   const b = ev.target.closest('button');
   if (!b) return;
   const { f, m, u } = oft()[b.dataset.oft];
-  trageEin([{ f, m, u }], `${essen(f).name} eingetragen`);
+  trageEin([{ f, m, u }], essen(f).name);
 });
 $('fruehstueck').addEventListener('click', () => {
   if (!daten.vorlage.trim()) { vorlageBlatt(); return; }
   if (eintraege(tag).some((e) => e.v)) { offen.add('zutaten'); zeigeTag(); $('zutaten')?.scrollIntoView({ block: 'center' }); return; }
   const neu = liesListe(daten.vorlage, alle()).filter((e) => e.treffer.length && e.m > 0).map((e) => ({ f: e.treffer[0].id, m: e.m, u: e.u, v: 1 }));
-  if (neu.length) trageEin(neu, 'Frühstück eingetragen');
+  if (neu.length) trageEin(neu, 'Mein Frühstück');
   else vorlageBlatt();
 });
 
@@ -209,6 +222,7 @@ ${fragen ? `<section class="gestern"><b>Gestern ist noch leer</b>Weißt du noch,
   <div class="reihe"><button class="knopf haupt" data-tat="gestern">Gestern nachtragen</button><button class="knopf" data-tat="ohne">Überspringen</button></div></section>` : ''}
 <h2>${liste.length ? `${erreicht} von ${HAUPT.length} Zielen erreicht` : 'Noch nichts eingetragen'}</h2>
 ${liste.length ? '' : '<p class="leise">Trag nach und nach alles ein, was du am Tag isst. Das Frühstück ist nur eine Abkürzung und muss nicht dabei sein.</p>'}
+${zuletzt?.tag === tag ? `<p class="leise neu-dazu">Neu durch: ${esc(zuletzt.was)}</p>` : ''}
 ${balken(HAUPT, liste, s, z)}
 <details class="mehr" data-n="weitere" ${offen.has('weitere') ? 'open' : ''}><summary>Alle Nährstoffe: ${WEITERE.length} weitere</summary>
 ${balken(WEITERE, liste, s, z)}</details>
@@ -222,6 +236,9 @@ function balken(auswahl, liste, s, z) {
     const n = NAEHRSTOFFE[i];
     const p = Math.round((s[i] / z[i]) * 100);
     const da = s[i] >= z[i];
+    const vorher = zuletzt?.tag === tag ? zuletzt.vorher : s;
+    const dazu = p - prozent(vorher, z, i);
+    const alt = Math.min(prozent(vorher, z, i), 100);
     const fehlt = luecke(liste, i);
     // Jedes Lebensmittel einmal, auch wenn es mehrmals am Tag vorkommt
     const woher = [...new Set(liste.map((e) => e.f))].map((f) => ({ f, x: summe(liste.filter((e) => e.f === f))[i] })).filter((q) => q.x > 0).sort((a, b) => b.x - a.x);
@@ -232,8 +249,8 @@ function balken(auswahl, liste, s, z) {
     // Höchstens sechs auf einmal, der Rest ist einen Tipp entfernt. Ein einzelner Rest passt noch dazu.
     const vorne = woher.length <= 7 ? woher : woher.slice(0, 6), rest = woher.slice(vorne.length);
     return `<li class="${n.ruhig ? 'ruhig' : da ? 'erreicht' : ''}"><details data-n="${n.id}" ${offen.has(n.id) ? 'open' : ''}><summary>
-<div class="kopf"><b>${n.name}</b><span class="leise">${da && !n.ruhig ? '✓ ' : fehlt.length && !da ? 'mind. ' : ''}<strong>${da ? Math.max(p, 100) : Math.min(p, 99)} %</strong></span></div>
-<div class="bahn"><i style="width:${Math.min(p, 100)}%"></i></div></summary>
+<div class="kopf"><b>${n.name}</b><span class="leise">${dazu >= 1 ? `<span class="plus">+${zahl(dazu)} %</span> ` : ''}${da && !n.ruhig ? '✓ ' : fehlt.length && !da ? 'mind. ' : ''}<strong>${da ? Math.max(p, 100) : Math.min(p, 99)} %</strong></span></div>
+<div class="bahn"><i style="width:${alt}%"></i>${dazu >= 1 && alt < 100 ? `<i class="neu" style="width:${Math.min(p, 100) - alt}%"></i>` : ''}</div></summary>
 <div class="quellen"><div><span>Bisher ${zahl(s[i], n.stellen)} ${n.einheit}</span><span>${n.ruhig ? 'Richtwert' : 'Ziel'} ${zahl(z[i], n.stellen)} ${n.einheit}</span></div>
 ${vorne.map(zeile).join('')}
 ${rest.length ? `<details class="mehr" data-n="${n.id}-rest" ${offen.has(`${n.id}-rest`) ? 'open' : ''}><summary>Kleinere Mengen aus ${rest.length} weiteren Lebensmitteln</summary>${rest.map(zeile).join('')}</details>` : ''}
@@ -600,7 +617,7 @@ ${p ? `<label>Den Rest schätzen wie<input id="p-wie" autocorrect="off" value="$
     const u = $('einheit').value;
     daten.eigene[kennung] = { ...fertig, versteckt: false };
     blatt.close();
-    trageEin([{ f: kennung, m, u }], `${fertig.name} eingetragen`);
+    trageEin([{ f: kennung, m, u }], fertig.name);
   };
 }
 $('scannen').addEventListener('click', () => scanBlatt());
