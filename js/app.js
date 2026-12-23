@@ -67,13 +67,16 @@ function melde(text, zurueck) {
   if (zurueck) m.querySelector('button').onclick = () => { m.innerHTML = ''; zurueck(); };
   uhr = setTimeout(() => { m.innerHTML = ''; }, 8000);
 }
+const zutatenZu = () => { for (const n of [...offen]) if (n.startsWith('z-')) offen.delete(n); };
 function aendere(t, liste, text) {
   const vorher = daten.tage[t] || [];
   const ohne = daten.ohne[t];
   zuletzt = null;
+  // Nach dem Löschen rutschen die Zutaten nach, sonst wäre plötzlich eine andere aufgeklappt.
+  if (liste.length < vorher.length) zutatenZu();
   setze(t, liste);
   zeige();
-  melde(text, () => { zuletzt = null; setze(t, vorher); if (ohne) { daten.ohne[t] = 1; speichere(); } zeige(); });
+  melde(text, () => { zuletzt = null; zutatenZu(); setze(t, vorher); if (ohne) { daten.ohne[t] = 1; speichere(); } zeige(); });
 }
 /** Der letzte Eintrag, damit die Balken zeigen, was er gebracht hat. Gilt bis zur nächsten Änderung oder bis zum Neustart. */
 let zuletzt = null;
@@ -228,7 +231,7 @@ ${balken(HAUPT, liste, s, z)}
 ${balken(WEITERE, liste, s, z)}</details>
 <p class="leise">Tippe auf einen Balken, um zu sehen, wofür der Nährstoff da ist und woher er heute kommt. Löffel und Stücke sind Schätzwerte.</p>
 ${ideen(s, z, liste)}
-${liste.length ? `<h2 id="gegessen">Gegessen</h2>${gegessen(liste)}` : ''}`;
+${liste.length ? `<h2 id="gegessen">Gegessen</h2><p class="leise">Tippe auf eine Zutat, um ihre Nährstoffe zu sehen. Drück lange darauf, um sie zu ändern.</p>${gegessen(liste)}` : ''}`;
 }
 
 function balken(auswahl, liste, s, z) {
@@ -259,9 +262,26 @@ ${fehlt.length ? `<p>Kein Wert bekannt für: ${esc(fehlt.slice(0, 4).join(', '))
   }).join('')}</ul>`;
 }
 
+/** Was in einer Zutat steckt, in der eingetragenen Menge und als Anteil am Tagesziel. */
+function inhaltsstoffe(e, i) {
+  const l = essen(e.f), z = ziele(daten.profil), s = summe([e]);
+  const stoffe = NAEHRSTOFFE.map((n, k) => ({ n, x: s[k], p: (s[k] / z[k]) * 100 })).filter((q) => q.x > 0).sort((a, b) => b.p - a.p);
+  const deutlich = stoffe.filter((q) => q.p >= 1).length;
+  const vorne = stoffe.slice(0, Math.max(deutlich, 3)), rest = stoffe.slice(vorne.length);
+  const unbekannt = NAEHRSTOFFE.filter((n, k) => l.werte[k] === null);
+  const zeile = ({ n, x, p }) => {
+    const kleinstes = 10 ** -(n.stellen + 1);
+    return `<div><span>${n.name}${l.geschaetzt?.includes(n.id) ? ' (geschätzt)' : ''}</span><span>${x < kleinstes ? `unter ${zahl(kleinstes, 3)}` : zahl(x, n.stellen + 1)} ${n.einheit}</span><b>${p < 1 ? 'unter 1' : zahl(p, 0)} %</b></div>`;
+  };
+  return `<div class="stoffe">${stoffe.length ? `<p>Das steckt darin, die Prozente gelten für dein Tagesziel:</p>${vorne.map(zeile).join('')}` : '<p>Dafür sind keine Nährstoffe bekannt.</p>'}
+${rest.length ? `<details class="mehr" data-n="z-${tag}-${i}-rest" ${offen.has(`z-${tag}-${i}-rest`) ? 'open' : ''}><summary>${rest.length} weitere mit unter 1 %</summary>${rest.map(zeile).join('')}</details>` : ''}
+${unbekannt.length && stoffe.length ? `<p>Kein Wert bekannt für: ${unbekannt.map((n) => n.name).join(', ')}.</p>` : ''}
+<div class="reihe"><button class="knopf" data-eintrag="${i}">Bearbeiten</button></div></div>`;
+}
+
 function gegessen(liste) {
   const zeilen = (auswahl) => `<ul class="liste">${(daten.tage[tag] || []).map((e, i) => (essen(e.f) && auswahl(e)
-    ? `<li><button data-eintrag="${i}"><span>${esc(essen(e.f).name)}</span><span>${esc(mengeText(e))}</span></button></li>` : '')).join('')}</ul>`;
+    ? `<li><details class="zutat" data-n="z-${tag}-${i}" data-zutat="${i}" ${offen.has(`z-${tag}-${i}`) ? 'open' : ''}><summary><span>${esc(essen(e.f).name)}</span><span>${esc(mengeText(e))}</span></summary>${inhaltsstoffe(e, i)}</details></li>` : '')).join('')}</ul>`;
   const fruehstueck = liste.filter((e) => e.v).length;
   return `${zeilen((e) => !e.v)}${fruehstueck ? `<details class="mehr" id="zutaten" ${offen.has('zutaten') ? 'open' : ''}><summary>Mein Frühstück, ${fruehstueck} ${fruehstueck === 1 ? 'Zutat' : 'Zutaten'}</summary>
 ${zeilen((e) => e.v)}<div class="reihe"><button class="knopf" data-tat="ohne-fruehstueck">Frühstück entfernen</button></div></details>` : ''}`;
@@ -680,6 +700,30 @@ $('inhalt').addEventListener('click', (ev) => {
     'ziele-zurueck': () => { daten.profil.ziele = {}; speichere(); zeige(); },
   })[d.tat]?.();
 });
+/* Langes Drücken auf eine Zutat öffnet das Bearbeiten. Wer dabei scrollt oder den Finger bewegt, meint etwas anderes. */
+let druck = null, ausgeloest = false;
+const loslassen = () => { clearTimeout(druck?.uhr); druck?.ziel.classList.remove('gedrueckt'); druck = null; };
+$('inhalt').addEventListener('pointerdown', (ev) => {
+  loslassen();
+  ausgeloest = false;
+  const ziel = ev.target.closest('.zutat > summary');
+  if (!ziel || !ev.isPrimary || ev.button > 0) return;
+  ziel.classList.add('gedrueckt');
+  druck = { ziel, x: ev.clientX, y: ev.clientY, uhr: setTimeout(() => {
+    const i = Number(ziel.parentElement.dataset.zutat);
+    loslassen();
+    ausgeloest = true;
+    eintragBlatt(i);
+  }, 500) };
+});
+addEventListener('pointermove', (ev) => { if (druck && Math.hypot(ev.clientX - druck.x, ev.clientY - druck.y) > 10) loslassen(); });
+for (const art of ['pointerup', 'pointercancel']) addEventListener(art, loslassen);
+addEventListener('scroll', loslassen, { passive: true });
+$('inhalt').addEventListener('contextmenu', (ev) => { if (ev.target.closest('.zutat > summary')) ev.preventDefault(); });
+// Das Loslassen nach langem Drücken ist kein Tipp, weder auf die Zutat noch auf das Blatt, das jetzt darüberliegt.
+addEventListener('pointerdown', (ev) => { if (!$('inhalt').contains(ev.target)) ausgeloest = false; }, true);
+addEventListener('click', (ev) => { if (ausgeloest) { ausgeloest = false; ev.preventDefault(); ev.stopPropagation(); } }, true);
+
 $('inhalt').addEventListener('toggle', (ev) => {
   const n = ev.target.dataset.n || ev.target.id;
   if (ev.target.open) offen.add(n); else offen.delete(n);
