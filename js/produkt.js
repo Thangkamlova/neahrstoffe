@@ -12,7 +12,7 @@ const NAMEN = {
   protein: ['proteins'], calcium: ['calcium'], eisen: ['iron'], zink: ['zinc'], b2: ['vitamin-b2'], jod: ['iodine'], b12: ['vitamin-b12'], d: ['vitamin-d'],
   omega3: ['omega-3-fat', 'alpha-linolenic-acid'], selen: ['selenium'], a: ['vitamin-a'], b1: ['vitamin-b1'], b6: ['vitamin-b6'], c: ['vitamin-c'], e: ['vitamin-e'],
   k: ['vitamin-k'], folat: ['vitamin-b9', 'folates'], niacin: ['vitamin-pp'], panto: ['pantothenic-acid'], biotin: ['biotin'], mg: ['magnesium'], kalium: ['potassium'],
-  kupfer: ['copper'], phosphor: ['phosphorus'], natrium: ['sodium'], chlorid: ['chloride'],
+  kupfer: ['copper'], phosphor: ['phosphorus'], natrium: ['sodium'], chlorid: ['chloride'], ballast: ['fiber'],
 };
 const MAL = { g: 1, mg: 1e3, 'µg': 1e6 };
 

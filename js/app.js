@@ -328,7 +328,7 @@ ${eigene.length ? `<ul class="liste">${eigene.map(([id, l]) => `<li><button data
 
 <h2>Woher die Zahlen kommen</h2>
 <p class="leise">Nährwerte: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel (BLS), Version 4.0, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, <a href="https://doi.org/10.25826/Data20251217-134202-0" target="_blank" rel="noopener">DOI 10.25826/Data20251217-134202-0</a>, Auswahl und gerundet.</p>
-<p class="leise">Selen steht dort nicht. Für einige Lebensmittel kommen die Werte aus Übersichten der DGE und von onmeda.de, bei den übrigen fehlen sie. Hanfsamen, Tempeh und Zimt stammen aus der US-Datenbank des USDA. Für Flohsamenschalen gibt es keine Werte. Steht vor einer Zahl „mind.“, fehlen bei einem Teil des Essens Werte.</p>
+<p class="leise">Selen steht dort nicht. Für einige Lebensmittel kommen die Werte aus Übersichten der DGE und von onmeda.de, bei den übrigen fehlen sie. Hanfsamen, Tempeh und Zimt stammen aus der US-Datenbank des USDA. Für Flohsamenschalen sind nur Eiweiß und Ballaststoffe bekannt, aus Packungsangaben. Steht vor einer Zahl „mind.“, fehlen bei einem Teil des Essens Werte.</p>
 <p class="leise">Gescannte Produkte: <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, Lizenz <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>. Freiwillige tragen die Daten dort ein, Fehler sind möglich. Beim Scannen oder Suchen geht nur der Strichcode oder der Suchtext an Open Food Facts, nichts von deinen Einträgen.</p>
 <p class="leise">Zielwerte: Deutsche Gesellschaft für Ernährung (DGE). Die Gewichte für Löffel, Stücke und Portionen sind geschätzt. Die App ersetzt keine Beratung.</p>`;
 }
@@ -519,7 +519,13 @@ const ohneNetz = () => (navigator.onLine === false ? 'Neue Produkte finde ich nu
 
 async function ladeProdukt(code) {
   const da = mitCode(code);
-  if (da) { mengenBlatt(daten.eigene[da], da); return; }
+  if (da) {
+    const lauf = suchlauf;
+    await ergaenzeNeues(da);
+    if (lauf !== suchlauf) return;
+    mengenBlatt(daten.eigene[da], da);
+    return;
+  }
   oeffne('<h2>Produkt scannen</h2><p role="status">Ich schaue nach …</p><div class="reihe"><button type="button" class="knopf" data-zu>Abbrechen</button></div>');
   const lauf = suchlauf;
   try {
@@ -531,6 +537,18 @@ async function ladeProdukt(code) {
     $('p-neu').onclick = () => eigenesBlatt('', null, code);
     $('p-nochmal').onclick = () => scanBlatt('', false);
   } catch { if (lauf === suchlauf) scanBlatt(ohneNetz(), false); }
+}
+/** Vor dem 23.12.2026 gescannte Produkte haben noch keine Ballaststoffe. Beim nächsten Scan kommen sie dazu. */
+async function ergaenzeNeues(id) {
+  const l = daten.eigene[id], i = NAEHRSTOFFE.findIndex((n) => n.id === 'ballast');
+  if (l.werte[i] !== null || !l.wie || navigator.onLine === false) return;
+  const p = await hole(l.code).catch(() => null);
+  if (!p) return;
+  const vorbild = aehnlich(p, LEBENSMITTEL);
+  const neu = baue(p, vorbild && essen(vorbild));
+  l.werte[i] = neu.werte[i];
+  if (neu.geschaetzt.includes('ballast')) l.geschaetzt = [...l.geschaetzt, 'ballast'];
+  speichere();
 }
 function zeigeProdukt(p) {
   const da = mitCode(nurZiffern(String(p.code)));

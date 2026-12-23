@@ -3,6 +3,7 @@
 // w = Mädchen und Frauen, m = Jungen und Männer. Eisen bei w: mit Menstruation. Vitamin D: gilt, wenn die Haut keins bildet.
 
 // Omega-3: DGE-Schätzwert für ALA, 0,5 % der Energie, umgerechnet mit dem Energie-Richtwert bei PAL 1,6.
+// Ballaststoffe: DGE-Richtwert für Erwachsene, mindestens 30 g. Für Kinder und Jugendliche nennt die DGE keinen eigenen Wert.
 // Kupfer: unterer Wert der Spanne 1,0 bis 1,5 mg.
 
 // Die Reihenfolge ist fest: So stehen die Werte bei jedem Lebensmittel, auch bei selbst angelegten.
@@ -17,7 +18,7 @@ export const NAEHRSTOFFE = [
   { id: 'b12', name: 'Vitamin B12', einheit: 'µg', stellen: 1, haupt: true, wofuer: 'Für Nerven und Blutbildung.', beachten: 'Wer rein pflanzlich isst, braucht B12 als Präparat. Algen sind keine verlässliche Quelle.' },
   { id: 'd', name: 'Vitamin D', einheit: 'µg', stellen: 1, haupt: true, wofuer: 'Hilft, Calcium aufzunehmen und in die Knochen einzubauen.', beachten: 'Essen allein reicht fast nie. Vitamin D bildet vor allem die Haut in der Sonne. Im Winter kann ein Präparat sinnvoll sein.' },
   { id: 'omega3', name: 'Omega-3', einheit: 'g', stellen: 2, haupt: true, wofuer: 'Für Zellen, Nerven, Gehirn und Augen.', beachten: 'In Pflanzen steckt die Form ALA, vor allem in Lein-, Hanf-, Walnuss- und Rapsöl. DHA und EPA liefern Fisch und Algenöl. Leinöl kühl und dunkel lagern und nicht erhitzen.' },
-  { id: 'selen', name: 'Selen', einheit: 'µg', stellen: 0, haupt: true, wofuer: 'Für Immunsystem und Zellschutz.', beachten: 'Der Gehalt hängt stark vom Boden ab, deshalb fehlen für viele Lebensmittel Werte. Paranüsse enthalten viel, sind aber leicht radioaktiv belastet: höchstens zwei am Tag, Kinder und Jugendliche besser keine.' },
+  { id: 'selen', name: 'Selen', einheit: 'µg', stellen: 0, haupt: true, wofuer: 'Für Immunsystem und Zellschutz.', beachten: 'Der Gehalt hängt stark vom Boden ab, deshalb fehlen für viele Lebensmittel Werte. Paranüsse enthalten oft viel, die App rechnet mit einem vorsichtigen Wert. Sie sind aber leicht radioaktiv belastet: höchstens zwei am Tag, Kinder und Jugendliche besser keine.' },
   { id: 'a', name: 'Vitamin A', einheit: 'µg', stellen: 0, haupt: true, wofuer: 'Für das Sehen, die Haut und die Schleimhäute.', beachten: 'Etwas Öl oder Fett dazu hilft bei der Aufnahme.' },
   { id: 'b1', name: 'Vitamin B1', einheit: 'mg', stellen: 2, wofuer: 'Für die Nerven und die Energiegewinnung.' },
   { id: 'b6', name: 'Vitamin B6', einheit: 'mg', stellen: 2, wofuer: 'Für den Eiweißstoffwechsel und die Blutbildung.', beachten: 'Steckt in fast allen Lebensmitteln, ein Mangel ist selten.' },
@@ -34,33 +35,34 @@ export const NAEHRSTOFFE = [
   { id: 'phosphor', name: 'Phosphor', einheit: 'mg', stellen: 0, wofuer: 'Für Knochen und Zähne.' },
   { id: 'natrium', name: 'Natrium', einheit: 'mg', stellen: 0, ruhig: true, wofuer: 'Für den Wasserhaushalt.', beachten: 'Kommt vor allem aus Salz. Mehr ist hier nicht besser. Salz beim Kochen zählt nur, wenn du es einträgst.' },
   { id: 'chlorid', name: 'Chlorid', einheit: 'mg', stellen: 0, ruhig: true, wofuer: 'Für den Wasserhaushalt und die Magensäure.', beachten: 'Kommt wie Natrium vor allem aus Salz. Mehr ist hier nicht besser.' },
+  { id: 'ballast', name: 'Ballaststoffe', einheit: 'g', stellen: 0, haupt: true, wofuer: 'Für die Verdauung. Sie machen außerdem lange satt.', beachten: 'Trink genug dazu, besonders bei Flohsamenschalen und Kleie. Wer bisher wenig davon isst, steigert die Menge besser langsam. Das Ziel ist der Richtwert für Erwachsene, für Jugendliche gibt es keinen eigenen.' },
 ];
 
 export const ALTERSGRUPPEN = {
   10: {
     name: '10 bis 12 Jahre',
-    w: [38, 1100, 14, 8, 1.0, 120, 3.5, 20, 1.1, 45, 600, 0.9, 1.2, 65, 8, 40, 240, 11, 5, 35, 230, 2900, 1.0, 610, 1100, 1700],
-    m: [37, 1100, 14, 9, 1.1, 120, 3.5, 20, 1.2, 45, 600, 1.0, 1.2, 65, 8, 40, 240, 13, 5, 35, 260, 2900, 1.0, 610, 1100, 1700],
+    w: [38, 1100, 14, 8, 1.0, 120, 3.5, 20, 1.1, 45, 600, 0.9, 1.2, 65, 8, 40, 240, 11, 5, 35, 230, 2900, 1.0, 610, 1100, 1700, 30],
+    m: [37, 1100, 14, 9, 1.1, 120, 3.5, 20, 1.2, 45, 600, 1.0, 1.2, 65, 8, 40, 240, 13, 5, 35, 260, 2900, 1.0, 610, 1100, 1700, 30],
   },
   13: {
     name: '13 bis 14 Jahre',
-    w: [49, 1200, 16, 10, 1.1, 150, 4, 20, 1.2, 60, 700, 1.0, 1.4, 85, 8, 50, 300, 13, 5, 35, 240, 3600, 1.0, 660, 1400, 2150],
-    m: [50, 1200, 11, 12, 1.4, 150, 4, 20, 1.4, 60, 800, 1.2, 1.5, 85, 8, 50, 300, 15, 5, 35, 280, 3600, 1.0, 660, 1400, 2150],
+    w: [49, 1200, 16, 10, 1.1, 150, 4, 20, 1.2, 60, 700, 1.0, 1.4, 85, 8, 50, 300, 13, 5, 35, 240, 3600, 1.0, 660, 1400, 2150, 30],
+    m: [50, 1200, 11, 12, 1.4, 150, 4, 20, 1.4, 60, 800, 1.2, 1.5, 85, 8, 50, 300, 15, 5, 35, 280, 3600, 1.0, 660, 1400, 2150, 30],
   },
   15: {
     name: '15 bis 18 Jahre',
-    w: [48, 1200, 16, 11, 1.2, 150, 4, 20, 1.3, 60, 800, 1.1, 1.4, 90, 8, 60, 300, 13, 5, 40, 260, 4000, 1.0, 660, 1500, 2300],
-    m: [62, 1200, 11, 14, 1.6, 150, 4, 20, 1.7, 70, 950, 1.4, 1.6, 105, 8, 70, 300, 17, 5, 40, 330, 4000, 1.0, 660, 1500, 2300],
+    w: [48, 1200, 16, 11, 1.2, 150, 4, 20, 1.3, 60, 800, 1.1, 1.4, 90, 8, 60, 300, 13, 5, 40, 260, 4000, 1.0, 660, 1500, 2300, 30],
+    m: [62, 1200, 11, 14, 1.6, 150, 4, 20, 1.7, 70, 950, 1.4, 1.6, 105, 8, 70, 300, 17, 5, 40, 330, 4000, 1.0, 660, 1500, 2300, 30],
   },
   19: {
     name: '19 bis 24 Jahre',
-    w: [48, 1000, 16, 10, 1.1, 150, 4, 20, 1.2, 60, 700, 1.0, 1.4, 95, 8, 60, 300, 13, 5, 40, 300, 4000, 1.0, 550, 1500, 2300],
-    m: [57, 1000, 11, 16, 1.4, 150, 4, 20, 1.6, 70, 850, 1.3, 1.6, 110, 8, 70, 300, 16, 5, 40, 350, 4000, 1.0, 550, 1500, 2300],
+    w: [48, 1000, 16, 10, 1.1, 150, 4, 20, 1.2, 60, 700, 1.0, 1.4, 95, 8, 60, 300, 13, 5, 40, 300, 4000, 1.0, 550, 1500, 2300, 30],
+    m: [57, 1000, 11, 16, 1.4, 150, 4, 20, 1.6, 70, 850, 1.3, 1.6, 110, 8, 70, 300, 16, 5, 40, 350, 4000, 1.0, 550, 1500, 2300, 30],
   },
   25: {
     name: '25 bis 50 Jahre',
-    w: [48, 1000, 16, 10, 1.1, 150, 4, 20, 1.2, 60, 700, 1.0, 1.4, 95, 8, 60, 300, 12, 5, 40, 300, 4000, 1.0, 550, 1500, 2300],
-    m: [57, 1000, 11, 16, 1.4, 150, 4, 20, 1.5, 70, 850, 1.2, 1.6, 110, 8, 70, 300, 15, 5, 40, 350, 4000, 1.0, 550, 1500, 2300],
+    w: [48, 1000, 16, 10, 1.1, 150, 4, 20, 1.2, 60, 700, 1.0, 1.4, 95, 8, 60, 300, 12, 5, 40, 300, 4000, 1.0, 550, 1500, 2300, 30],
+    m: [57, 1000, 11, 16, 1.4, 150, 4, 20, 1.5, 70, 850, 1.2, 1.6, 110, 8, 70, 300, 15, 5, 40, 350, 4000, 1.0, 550, 1500, 2300, 30],
   },
 };
 // Ab 19 hängt das Zinkziel von der Phytatmenge ab (w: 7, 8 oder 10 mg, m: 11, 14 oder 16 mg). Hier steht der Wert für
@@ -86,5 +88,6 @@ export const IDEEN = {
   d: [],
   omega3: [['leinoel', 1, 'TL'], ['walnuesse', 1, 'Handvoll'], ['chiasamen', 1, 'EL'], ['rapsoel', 1, 'EL'], ['lachs', 1, 'Portion']],
   selen: [['linsen', 1, 'Portion'], ['champignons', 1, 'Portion'], ['naturreis', 1, 'Portion'], ['ei', 2, 'Stk'], ['hering', 1, 'Portion']],
+  ballast: [['linsen', 1, 'Portion'], ['chiasamen', 1, 'EL'], ['vollkornbrot', 2, 'Scheibe'], ['himbeeren', 1, 'Portion'], ['haferflocken', 5, 'EL']],
   a: [['moehre', 1, 'Stk'], ['suesskartoffel', 1, 'Portion'], ['spinat', 1, 'Portion'], ['gruenkohl', 1, 'Portion'], ['ei', 2, 'Stk']],
 };
